@@ -3,6 +3,7 @@
 from music_assistant_models.enums import MediaType, ProviderTier
 from music_assistant_models.media_items import Track
 
+from music_assistant.constants import CONF_USERNAME
 from music_assistant.mass import MusicAssistant
 from music_assistant.models.music_provider import MusicProvider
 from tests import DOMAIN
@@ -16,6 +17,7 @@ async def test_provider_loads(mass: MusicAssistant) -> None:
 async def test_search_and_stream(mass: MusicAssistant) -> None:
     """An added provider finds a track and streams its audio."""
     step = await mass.config.setup_provider(DOMAIN)
+    step = await mass.config.submit_setup_flow(step.flow_id, {CONF_USERNAME: "synthetic-user"})
     assert step.result is not None
     provider = mass.get_provider(step.result["instance_id"])
     assert isinstance(provider, MusicProvider)
