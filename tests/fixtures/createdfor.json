@@ -1,0 +1,517 @@
+{
+  "count": 25,
+  "offset": 0,
+  "playlist_count": 22,
+  "playlists": [
+    {
+      "playlist": {
+        "annotation": "<p>The ListenBrainz Weekly Exploration playlist helps you discover new music! \n    It may require active listening and skips. The playlist features tracks you haven't heard before, \n    selected by a collaborative filtering algorithm.</p>\n\n    <p>Updated every Monday morning based on your timezone.</p>\n",
+        "creator": "listenbrainz",
+        "date": "2026-11-29T18:02:21.135597+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "weekly-exploration"
+              },
+              "expires_at": "2026-12-13T18:02:14.347226+00:00"
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-11-29T18:02:21.135597+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/5c79c424-1603-49f1-8a16-e101a5793691",
+        "title": "Weekly Exploration for tmatheussen, week of 2026-11-09 Mon",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "<p>The ListenBrainz Weekly Exploration playlist helps you discover new music! \n    It may require active listening and skips. The playlist features tracks you haven't heard before, \n    selected by a collaborative filtering algorithm.</p>\n\n    <p>Updated every Monday morning based on your timezone.</p>\n",
+        "creator": "listenbrainz",
+        "date": "2026-11-29T17:58:40.255918+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "weekly-exploration"
+              },
+              "expires_at": "2026-12-13T17:58:31.348863+00:00"
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-11-29T17:58:40.255918+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/1ef5fcc5-07ca-4c6d-a087-39aeea7c57fb",
+        "title": "Weekly Exploration for tmatheussen, week of 2026-11-09 Mon",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "<p>The ListenBrainz Weekly Jams playlist features songs that you have listened to before, \n    arranged into a comfortable playlist that doesn't require active listening on your part.</p>\n\n    <p>Generated on Monday morning, in accordance with your timezone settings.</p>\n",
+        "creator": "listenbrainz",
+        "date": "2026-11-29T17:55:12.289176+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "weekly-jams"
+              },
+              "expires_at": "2026-12-13T17:55:07.999810+00:00"
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-11-29T17:55:12.289176+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/88d720e8-ab31-4042-80d9-923e944e2532",
+        "title": "Weekly Jams for tmatheussen, week of 2026-11-09 Mon",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "<p>The ListenBrainz Weekly Jams playlist features songs that you have listened to before, \n    arranged into a comfortable playlist that doesn't require active listening on your part.</p>\n\n    <p>Generated on Monday morning, in accordance with your timezone settings.</p>\n",
+        "creator": "listenbrainz",
+        "date": "2026-11-29T17:51:45.230979+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "weekly-jams"
+              },
+              "expires_at": "2026-12-13T17:51:42.109717+00:00"
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-11-29T17:51:45.230979+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/52e378cd-8cf8-48b5-be6f-0cf7829301a3",
+        "title": "Weekly Jams for tmatheussen, week of 2026-11-09 Mon",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2025.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2025Playlists\">Year in Music 2025 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T10:47:52.788835+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2025"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T10:47:52.788835+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/498b8284-39e0-4c43-ac46-03e5740394bf",
+        "title": "Top Discoveries of 2025 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2025.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/henikx\">henikx</a>, <a href=\"https://listenbrainz.org/user/meowmoo\">meowmoo</a>, <a href=\"https://listenbrainz.org/user/DocPornflake\">DocPornflake</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2025Playlists\">Year in Music 2025 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T10:24:39.454019+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2025"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T10:24:39.454019+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/ef01e5f7-ad34-48c5-acce-ca7ce51eb851",
+        "title": "Top Missed Recordings of 2025 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2024.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2024Playlists\">Year in Music 2024 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T08:50:08.995954+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2024"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T08:50:08.995954+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/b495cf62-40aa-4702-b74b-cdfbe0cf1ed4",
+        "title": "Top Discoveries of 2024 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2024.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/kikemetal\">kikemetal</a>, <a href=\"https://listenbrainz.org/user/Music47ell\">Music47ell</a>, <a href=\"https://listenbrainz.org/user/hangy\">hangy</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2024Playlists\">Year in Music 2024 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T08:32:57.612392+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2024"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T08:32:57.612392+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/b33022c1-7f84-472d-8fcd-3fd96ddbf2b6",
+        "title": "Top Missed Recordings of 2024 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2023.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2023Playlists\">Year in Music 2023 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T07:19:24.946886+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2023"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T07:19:24.946886+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/67a708e8-a301-4f92-ba51-fb7e352939e3",
+        "title": "Top Discoveries of 2023 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2023.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/hangy\">hangy</a>, <a href=\"https://listenbrainz.org/user/TraubeNuss\">TraubeNuss</a>, <a href=\"https://listenbrainz.org/user/Adrian123478\">Adrian123478</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2023Playlists\">Year in Music 2023 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T07:03:20.257831+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2023"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T07:03:20.257831+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/5e93df9c-d08e-4c08-a0eb-950b6efc19c7",
+        "title": "Top Missed Recordings of 2023 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2022.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2022Playlists\">Year in Music 2022 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T05:58:02.051704+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2022"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T05:58:02.051704+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/650ba036-10a1-4ed2-b6c5-dc24b844b70b",
+        "title": "Top Discoveries of 2022 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2022.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/Oprofondo\">Oprofondo</a>, <a href=\"https://listenbrainz.org/user/Kryde\">Kryde</a>, <a href=\"https://listenbrainz.org/user/Yung-philly\">Yung-philly</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2022Playlists\">Year in Music 2022 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T05:42:39.708176+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2022"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T05:42:39.708176+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/b1483ce5-2dba-4b29-a2d9-a9f0651ee625",
+        "title": "Top Missed Recordings of 2022 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2021.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2021Playlists\">Year in Music 2021 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T04:38:54.065626+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2021"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T04:38:54.065626+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/f939a864-5590-4e74-900a-3cefbab63ee9",
+        "title": "Top Discoveries of 2021 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2021.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/bikerduweb\">bikerduweb</a>, <a href=\"https://listenbrainz.org/user/OhMyMndy91\">OhMyMndy91</a>, <a href=\"https://listenbrainz.org/user/electrobento\">electrobento</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2021Playlists\">Year in Music 2021 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T04:28:45.945797+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2021"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T04:28:45.945797+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/651e5c1a-3420-4885-82f7-ba3cfed20382",
+        "title": "Top Missed Recordings of 2021 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2020.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2020Playlists\">Year in Music 2020 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T03:35:39.346251+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2020"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T03:35:39.346251+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/d685ecfc-163b-4639-be8a-a02bfc6f8428",
+        "title": "Top Discoveries of 2020 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2020.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/gumminess4905\">gumminess4905</a>, <a href=\"https://listenbrainz.org/user/buckingham99\">buckingham99</a>, <a href=\"https://listenbrainz.org/user/tomvw\">tomvw</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2020Playlists\">Year in Music 2020 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T03:23:23.091269+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2020"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T03:23:23.091269+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/90325768-5fc5-4c2b-a2fd-37e7a8c907dd",
+        "title": "Top Missed Recordings of 2020 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2019.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2019Playlists\">Year in Music 2019 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T02:28:33.901654+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2019"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T02:28:33.901654+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/e1a8d1ab-acf1-4347-b20e-54881a8ab075",
+        "title": "Top Discoveries of 2019 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2019.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/Seatater\">Seatater</a>, <a href=\"https://listenbrainz.org/user/Throatiduck\">Throatiduck</a>, <a href=\"https://listenbrainz.org/user/oletsu\">oletsu</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2019Playlists\">Year in Music 2019 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T02:20:02.545055+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2019"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T02:20:02.545055+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/762a9808-5bff-42ab-a9a0-cd41d64a9d82",
+        "title": "Top Missed Recordings of 2019 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2018.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2018Playlists\">Year in Music 2018 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T01:35:07.926846+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2018"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T01:35:07.926846+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/3ad7915b-581c-4c58-87bf-b6b8d30e96c8",
+        "title": "Top Discoveries of 2018 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2018.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/gumminess4905\">gumminess4905</a>, <a href=\"https://listenbrainz.org/user/Napaulm\">Napaulm</a>, <a href=\"https://listenbrainz.org/user/rustyfries\">rustyfries</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2018Playlists\">Year in Music 2018 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T01:25:26.606282+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2018"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T01:25:26.606282+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/704c9baf-5e0a-44f9-955c-65a82b2c4787",
+        "title": "Top Missed Recordings of 2018 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist contains the top tracks for tmatheussen that were first listened to in 2017.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2017Playlists\">Year in Music 2017 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T00:37:08.385407+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-discoveries-of-2017"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T00:37:08.385407+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/b7fccbf7-d079-475c-a8f7-082f712f174a",
+        "title": "Top Discoveries of 2017 for tmatheussen",
+        "track": []
+      }
+    },
+    {
+      "playlist": {
+        "annotation": "\n            <p>\n                This playlist features recordings that were listened to by users similar to tmatheussen in 2017.\n                It is a discovery playlist that aims to introduce you to new music that other similar users\n                enjoy. It may require more active listening and may contain tracks that are not to your taste.\n            </p>\n            <p>\n                The users similar to you who contributed to this playlist: <a href=\"https://listenbrainz.org/user/n8y\">n8y</a>, <a href=\"https://listenbrainz.org/user/JamieAfterlife\">JamieAfterlife</a>, <a href=\"https://listenbrainz.org/user/RevBlasphemy\">RevBlasphemy</a>.\n            </p>\n            <p>\n                For more information on how this playlist is generated, please see our\n                <a href=\"https://musicbrainz.org/doc/YIM2017Playlists\">Year in Music 2017 Playlists</a> page.\n            </p>\n        ",
+        "creator": "listenbrainz",
+        "date": "2026-02-22T00:27:56.035385+00:00",
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#playlist": {
+            "additional_metadata": {
+              "algorithm_metadata": {
+                "source_patch": "top-missed-recordings-of-2017"
+              }
+            },
+            "created_for": "tmatheussen",
+            "creator": "listenbrainz",
+            "last_modified_at": "2026-02-22T00:27:56.035385+00:00",
+            "public": true
+          }
+        },
+        "identifier": "https://listenbrainz.org/playlist/6523253e-203a-4792-b50b-d79dc8df0bc2",
+        "title": "Top Missed Recordings of 2017 for tmatheussen",
+        "track": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,1511 @@
+{
+  "playlist": {
+    "annotation": "<p>The ListenBrainz Weekly Exploration playlist helps you discover new music! \n    It may require active listening and skips. The playlist features tracks you haven't heard before, \n    selected by a collaborative filtering algorithm.</p>\n\n    <p>Updated every Monday morning based on your timezone.</p>\n",
+    "creator": "listenbrainz",
+    "date": "2026-11-29T18:02:21.135597+00:00",
+    "extension": {
+      "https://musicbrainz.org/doc/jspf#playlist": {
+        "additional_metadata": {
+          "algorithm_metadata": {
+            "source_patch": "weekly-exploration"
+          },
+          "expires_at": "2026-12-13T18:02:14.347226+00:00"
+        },
+        "created_for": "tmatheussen",
+        "creator": "listenbrainz",
+        "last_modified_at": "2026-11-29T18:02:21.135597+00:00",
+        "public": true
+      }
+    },
+    "identifier": "https://listenbrainz.org/playlist/5c79c424-1603-49f1-8a16-e101a5793691",
+    "title": "Weekly Exploration for tmatheussen, week of 2026-11-09 Mon",
+    "track": [
+      {
+        "album": "Circle With Me",
+        "creator": "Maphra",
+        "duration": 233000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Maphra",
+                  "artist_mbid": "af8dfee1-9375-4017-832e-4e25f0d28942",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 44944618092,
+              "caa_release_mbid": "32dd32d0-32db-47d0-bfe7-286f5208d2e4"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/af8dfee1-9375-4017-832e-4e25f0d28942"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/aa8e1ea2-e96b-470b-9287-4090408bfd16"
+        ],
+        "title": "Circle With Me"
+      },
+      {
+        "album": "DOOM: Original Game Soundtrack",
+        "creator": "Mick Gordon",
+        "duration": 70771,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Mick Gordon",
+                  "artist_mbid": "01a36baf-fa2d-4659-8bc2-dbfb5ffed791",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 14752974570,
+              "caa_release_mbid": "f303630d-9a60-4251-9d2c-4fbe0b0b2752"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/01a36baf-fa2d-4659-8bc2-dbfb5ffed791"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/f6a6a53e-f1cf-4a28-8b44-ec61bce4bb5b"
+        ],
+        "title": "At Doom’s Gate"
+      },
+      {
+        "album": "Iowa",
+        "creator": "Slipknot",
+        "duration": 241466,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Slipknot",
+                  "artist_mbid": "a466c2a2-6517-42fb-a160-1087c3bafd9f",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 1070007247,
+              "caa_release_mbid": "8c8bde92-4c33-39dc-be53-e5109d3ff846"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/a466c2a2-6517-42fb-a160-1087c3bafd9f"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/67fc9f3b-714f-4002-b627-480c2143a151"
+        ],
+        "title": "Left Behind"
+      },
+      {
+        "album": "Decades",
+        "creator": "Motionless in White feat. Anthony Martinez",
+        "duration": 215000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Motionless in White",
+                  "artist_mbid": "1c5b9bd6-76e8-4fe7-a6df-3bc0b5a452cc",
+                  "join_phrase": " feat. "
+                },
+                {
+                  "artist_credit_name": "Anthony Martinez",
+                  "artist_mbid": "04ad3741-8385-4381-b9a4-d9317d7f7d34",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45677533636,
+              "caa_release_mbid": "5866d28d-00f8-4ba5-ace7-7e5f45e7ab21"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/1c5b9bd6-76e8-4fe7-a6df-3bc0b5a452cc",
+              "https://musicbrainz.org/artist/04ad3741-8385-4381-b9a4-d9317d7f7d34"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/47de6062-dc43-47ee-a79c-c01081d161ff"
+        ],
+        "title": "Blood Rave"
+      },
+      {
+        "album": "Tsunami Sea",
+        "creator": "Spiritbox",
+        "duration": 199960,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Spiritbox",
+                  "artist_mbid": "9c935736-7530-41e4-b776-1dbcf534c061",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 40451219460,
+              "caa_release_mbid": "965275a5-7504-416d-a6dd-8535555172c6"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/9c935736-7530-41e4-b776-1dbcf534c061"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/676c4ec6-1eac-4595-9ffb-07b226a9b848"
+        ],
+        "title": "Crystal Roses"
+      },
+      {
+        "album": "Paradise",
+        "creator": "I Prevail & Amira Elfeky",
+        "duration": 197093,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "I Prevail",
+                  "artist_mbid": "1921c28c-ec61-4725-8e35-38dd656f7923",
+                  "join_phrase": " & "
+                },
+                {
+                  "artist_credit_name": "Amira Elfeky",
+                  "artist_mbid": "e2f82804-26c7-4269-95e0-1ed7a4dda6f5",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45486616471,
+              "caa_release_mbid": "9486927b-150b-4f9b-9c58-96764979b330"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/1921c28c-ec61-4725-8e35-38dd656f7923",
+              "https://musicbrainz.org/artist/e2f82804-26c7-4269-95e0-1ed7a4dda6f5"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/a6bc0356-638d-44b4-bea0-fa0979a4902a"
+        ],
+        "title": "Paradise"
+      },
+      {
+        "album": "Fortitude",
+        "creator": "Gojira",
+        "duration": 300760,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Gojira",
+                  "artist_mbid": "1c5efd53-d6b6-4d63-9d22-a15025cf5f07",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 39196275393,
+              "caa_release_mbid": "a78e322c-5850-4a93-915f-2324edbeec48"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/1c5efd53-d6b6-4d63-9d22-a15025cf5f07"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/4a5866fd-77e1-49ee-8266-3846fbb35cbc"
+        ],
+        "title": "Amazonia"
+      },
+      {
+        "album": "Solid Chub",
+        "creator": "Bilmuri",
+        "duration": 158000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Bilmuri",
+                  "artist_mbid": "b09de30a-09ac-4cc9-8812-49bb12e2bfa6",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 24371856195,
+              "caa_release_mbid": "3f948de2-63f3-423a-a978-0297e731b950"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/b09de30a-09ac-4cc9-8812-49bb12e2bfa6"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/ec884bd2-3207-4c78-bf4c-44cb0a032775"
+        ],
+        "title": "Alone"
+      },
+      {
+        "album": "Sanctuary",
+        "creator": "Evanescence",
+        "duration": 200000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Evanescence",
+                  "artist_mbid": "f4a31f0a-51dd-4fa7-986d-3095c40c5ed9",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45324365094,
+              "caa_release_mbid": "e91bc52a-cc40-4cb6-8924-5b715fca9208"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/f4a31f0a-51dd-4fa7-986d-3095c40c5ed9"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/424481d8-a052-4581-bc15-4ae9110c837a"
+        ],
+        "title": "Tell Me When You’ve Had Enough"
+      },
+      {
+        "album": "Feels Like Home",
+        "creator": "Hollywood Undead",
+        "duration": 153244,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Hollywood Undead",
+                  "artist_mbid": "321fdfbb-426b-43f7-8295-fa9aca6348d9",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45244233203,
+              "caa_release_mbid": "75f3b3e8-15a2-4842-8a51-c921515ae496"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/321fdfbb-426b-43f7-8295-fa9aca6348d9"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/e3b3222b-b628-47e3-b444-a5e70e0a8a5f"
+        ],
+        "title": "Feels Like Home"
+      },
+      {
+        "album": "Without You",
+        "creator": "Polaris",
+        "duration": 245000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Polaris",
+                  "artist_mbid": "6ffb7be4-0a53-4014-853d-83790cd5e091",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 46268595566,
+              "caa_release_mbid": "2d5366e6-4735-45d7-bae8-f3e05e3d53a7"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/6ffb7be4-0a53-4014-853d-83790cd5e091"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/1d265a2b-85c5-4dcf-a192-22e64eb64a76"
+        ],
+        "title": "Without You"
+      },
+      {
+        "album": "ODYSSEY",
+        "creator": "ILLENIUM & Bring Me the Horizon",
+        "duration": 269213,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "ILLENIUM",
+                  "artist_mbid": "5f43abf6-92a5-468a-a633-b73f94627972",
+                  "join_phrase": " & "
+                },
+                {
+                  "artist_credit_name": "Bring Me the Horizon",
+                  "artist_mbid": "074e3847-f67f-49f9-81f1-8c8cea147e8e",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 44316567112,
+              "caa_release_mbid": "fa192f9f-d917-4359-9b2a-847ba0de1550"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/5f43abf6-92a5-468a-a633-b73f94627972",
+              "https://musicbrainz.org/artist/074e3847-f67f-49f9-81f1-8c8cea147e8e"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/c4ce0eaf-7bdf-4bde-a010-57c55b7a61b5"
+        ],
+        "title": "Slave to the Rithm"
+      },
+      {
+        "album": "The Plot in You",
+        "creator": "The Plot in You",
+        "duration": 198000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "The Plot in You",
+                  "artist_mbid": "c2e7d4ac-5e30-4b55-99b7-e49d99fd7c63",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 44774526644,
+              "caa_release_mbid": "16c5b200-f28b-4ae2-bbc1-7232a8a7ea73"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/c2e7d4ac-5e30-4b55-99b7-e49d99fd7c63"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/ed43ac8c-97b5-4d3e-b11c-14add923fb70"
+        ],
+        "title": "Carved"
+      },
+      {
+        "album": "Social Apocalypse",
+        "creator": "Bullet for My Valentine",
+        "duration": 239000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Bullet for My Valentine",
+                  "artist_mbid": "d530dbf9-69b1-404f-98f2-0431104f5a1e",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 46273882313,
+              "caa_release_mbid": "1762ab52-4c3a-40d1-864b-9cfc0903645f"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/d530dbf9-69b1-404f-98f2-0431104f5a1e"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/d298874e-0ab6-4dd9-9b06-6c0140446e2a"
+        ],
+        "title": "Social Apocalypse"
+      },
+      {
+        "album": "…And Justice for All",
+        "creator": "Metallica",
+        "duration": 446000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Metallica",
+                  "artist_mbid": "65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 25181920328,
+              "caa_release_mbid": "05e19084-6d97-44bb-a156-eafb3115daac"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/56d2735d-abc7-4070-9c3f-bc27593d922d"
+        ],
+        "title": "One"
+      },
+      {
+        "album": "Pure Ecstasy",
+        "creator": "Beartooth",
+        "duration": 215384,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Beartooth",
+                  "artist_mbid": "98a1e0ab-35fa-40dd-b62c-9fda46fdb061",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 46041792794,
+              "caa_release_mbid": "1616a067-7f8a-41a1-805b-acfe6df5648a"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/98a1e0ab-35fa-40dd-b62c-9fda46fdb061"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/5ced8e36-89f2-48e6-8574-75e4c3ced97e"
+        ],
+        "title": "Bullshit"
+      },
+      {
+        "album": "POST HUMAN: NeX GEn",
+        "creator": "Bring Me the Horizon feat. AURORA",
+        "duration": 251946,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Bring Me the Horizon",
+                  "artist_mbid": "074e3847-f67f-49f9-81f1-8c8cea147e8e",
+                  "join_phrase": " feat. "
+                },
+                {
+                  "artist_credit_name": "AURORA",
+                  "artist_mbid": "484a4e90-6899-4e4b-a948-a2255d365340",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 38914724170,
+              "caa_release_mbid": "7e2f7290-50a8-4a85-9b68-799bce4e933f"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/074e3847-f67f-49f9-81f1-8c8cea147e8e",
+              "https://musicbrainz.org/artist/484a4e90-6899-4e4b-a948-a2255d365340"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/34fc829e-d9ac-4377-bc0e-77ba7a7a0ce8"
+        ],
+        "title": "liMOusIne"
+      },
+      {
+        "album": "p a r a d 0 x 1 c",
+        "creator": "STARSET",
+        "duration": 310609,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "STARSET",
+                  "artist_mbid": "edf078bd-ab50-477a-9e3d-f4c0c1d3470b",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45982331891,
+              "caa_release_mbid": "57711597-50c1-49fc-848f-1e2b8fc3592d"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/edf078bd-ab50-477a-9e3d-f4c0c1d3470b"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/a9a2665a-b5ac-4131-b201-1f2664dcae2b"
+        ],
+        "title": "p a r a d 0 x 1 c"
+      },
+      {
+        "album": "Blood of Your Empire",
+        "creator": "PRESIDENT",
+        "duration": 240973,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "PRESIDENT",
+                  "artist_mbid": "7449cc7e-5fe0-4fd4-9901-7e715391ee50",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 46313567942,
+              "caa_release_mbid": "1c08de75-8ed9-461d-9f27-4e9c53d3dde0"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/7449cc7e-5fe0-4fd4-9901-7e715391ee50"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/41b08f67-8323-4b33-8685-c1492cda4729"
+        ],
+        "title": "DOOM LOOP"
+      },
+      {
+        "album": "Negative Spaces",
+        "creator": "Poppy",
+        "duration": 145000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Poppy",
+                  "artist_mbid": "4ad8190b-d2fd-46f8-a3d9-c0f55c034976",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 42382762862,
+              "caa_release_mbid": "094894f4-7b67-4a73-ad30-0545424cf8ce"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/4ad8190b-d2fd-46f8-a3d9-c0f55c034976"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/f7479704-f27a-4bbb-ace5-b833542635f8"
+        ],
+        "title": "the center’s falling out"
+      },
+      {
+        "album": "Mezmerize",
+        "creator": "System of a Down",
+        "duration": 211333,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "System of a Down",
+                  "artist_mbid": "cc0b7089-c08d-4c10-b6b0-873582c17fd6",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 21165068600,
+              "caa_release_mbid": "e167cb33-7bf0-46bd-9f80-eb4d9dcfb61d"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/cc0b7089-c08d-4c10-b6b0-873582c17fd6"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/e6f9e426-5bb0-4f94-9974-146bb980312d"
+        ],
+        "title": "Violent Pornography"
+      },
+      {
+        "creator": "Trivium",
+        "duration": 241453,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Trivium",
+                  "artist_mbid": "1f5ff245-2837-4d4a-a609-e93e544478c3",
+                  "join_phrase": ""
+                }
+              ]
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/1f5ff245-2837-4d4a-a609-e93e544478c3"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/9d97aac0-be80-4872-9f4e-b0470b0d3859"
+        ],
+        "title": "Dead Inside of Me"
+      },
+      {
+        "album": "Axis Mundi",
+        "creator": "Imminence",
+        "duration": 226796,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Imminence",
+                  "artist_mbid": "431ed486-4606-485a-b11d-f05feb860257",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45764068443,
+              "caa_release_mbid": "9c7837bb-7680-4838-ace7-270f179f51a7"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/431ed486-4606-485a-b11d-f05feb860257"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/2ac0c8ae-e0e1-45f2-8243-91be72af8b4b"
+        ],
+        "title": "The Sword That Never Bends"
+      },
+      {
+        "album": "The Edge of a Dream",
+        "creator": "Kingdom of Giants",
+        "duration": 210000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Kingdom of Giants",
+                  "artist_mbid": "a6683d1e-855f-4bff-9cc4-9e45a921ef49",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45792113847,
+              "caa_release_mbid": "28964207-7c02-4421-998d-f9b40a4edc68"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/a6683d1e-855f-4bff-9cc4-9e45a921ef49"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/17751c45-88ed-405a-8407-713bc17cbb5a"
+        ],
+        "title": "The Edge of a Dream"
+      },
+      {
+        "album": "TANZNEID",
+        "creator": "Electric Callboy feat. The Offspring",
+        "duration": 210906,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Electric Callboy",
+                  "artist_mbid": "cf075492-d880-4afc-b87b-d6b03e33dacc",
+                  "join_phrase": " feat. "
+                },
+                {
+                  "artist_credit_name": "The Offspring",
+                  "artist_mbid": "23a03e33-a603-404e-bcbf-2c00159d7067",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 44959867917,
+              "caa_release_mbid": "e39d767b-c15e-4f0c-853a-9f2b1bfaea97"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/cf075492-d880-4afc-b87b-d6b03e33dacc",
+              "https://musicbrainz.org/artist/23a03e33-a603-404e-bcbf-2c00159d7067"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/11a60046-bd5c-4503-989c-2debe178daa8"
+        ],
+        "title": "Let the Good Times Roll"
+      },
+      {
+        "album": "Resurgence",
+        "creator": "Future Palace",
+        "duration": 196840,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Future Palace",
+                  "artist_mbid": "db5a2b13-4a16-4394-b538-6a9992bbf0a2",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45524269610,
+              "caa_release_mbid": "33553747-eec7-47fb-a24c-42c180261371"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/db5a2b13-4a16-4394-b538-6a9992bbf0a2"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/94cb8e88-b7e3-4d62-a176-5f4cafd7621c"
+        ],
+        "title": "Resurge"
+      },
+      {
+        "album": "Das schwarze Album",
+        "creator": "The Butcher Sisters",
+        "duration": 223548,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "The Butcher Sisters",
+                  "artist_mbid": "15f7af3e-6908-4998-9bf1-6a6ebd7bd84a",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 44210864919,
+              "caa_release_mbid": "309c115c-165b-4167-acf1-9ed7281b47a2"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/15f7af3e-6908-4998-9bf1-6a6ebd7bd84a"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/f450ef34-678c-499f-9c05-113afaefc3b8"
+        ],
+        "title": "White Monster"
+      },
+      {
+        "album": "Going to Hell",
+        "creator": "The Pretty Reckless",
+        "duration": 224855,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "The Pretty Reckless",
+                  "artist_mbid": "54f8c12e-571c-4c5a-9f79-5336b39e84b0",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 6458433693,
+              "caa_release_mbid": "e1ef4956-04ba-436a-9a70-e4e9cfb40ad6"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/54f8c12e-571c-4c5a-9f79-5336b39e84b0"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/2f12f67c-b16a-4658-a43b-d4d88a55469a"
+        ],
+        "title": "Heaven Knows"
+      },
+      {
+        "album": "rehearsed",
+        "creator": "thrown",
+        "duration": 110347,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "thrown",
+                  "artist_mbid": "fd012922-72b2-4aa7-b796-012f2177c5af",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45427314032,
+              "caa_release_mbid": "1c337d06-d085-4038-80ff-05586068fe66"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/fd012922-72b2-4aa7-b796-012f2177c5af"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/e961461d-660e-4298-a2fd-e6c29abdedb7"
+        ],
+        "title": "rehearsed"
+      },
+      {
+        "album": "Amen",
+        "creator": "Igorrr",
+        "duration": 249000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Igorrr",
+                  "artist_mbid": "aec46991-e896-4c1f-80cc-aed97b0cdc73",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 41426815008,
+              "caa_release_mbid": "ea76c165-92e0-47d7-958c-785453d8c7e8"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/aec46991-e896-4c1f-80cc-aed97b0cdc73"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/a4e62881-2224-43a5-b9e5-f70610bab88d"
+        ],
+        "title": "Dæmoni"
+      },
+      {
+        "album": "The End Is Not the End",
+        "creator": "Atreyu",
+        "duration": 234234,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Atreyu",
+                  "artist_mbid": "17e137fb-59e5-4fd7-af48-afc34995396c",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 44470303647,
+              "caa_release_mbid": "37a84d4f-9f8e-4167-b043-e563a95c1ad7"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/17e137fb-59e5-4fd7-af48-afc34995396c"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/d966fb60-99dd-4898-8f2a-b5a7190ee189"
+        ],
+        "title": "All for You"
+      },
+      {
+        "album": "Pure Ecstasy",
+        "creator": "Beartooth",
+        "duration": 206000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Beartooth",
+                  "artist_mbid": "98a1e0ab-35fa-40dd-b62c-9fda46fdb061",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 46041792794,
+              "caa_release_mbid": "1616a067-7f8a-41a1-805b-acfe6df5648a"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/98a1e0ab-35fa-40dd-b62c-9fda46fdb061"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/ec803179-543d-4938-b2f0-8ac7dd7e1a62"
+        ],
+        "title": "Eyes Closed"
+      },
+      {
+        "album": "Nightmare",
+        "creator": "Avenged Sevenfold",
+        "duration": 315173,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Avenged Sevenfold",
+                  "artist_mbid": "24e1b53c-3085-4581-8472-0b0088d2508c",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 29573932058,
+              "caa_release_mbid": "37e4a79b-723f-4501-94aa-775c609b7fdf"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/24e1b53c-3085-4581-8472-0b0088d2508c"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/cc143e19-fdb3-4db1-8fc1-670f60d1039a"
+        ],
+        "title": "Natural Born Killer"
+      },
+      {
+        "album": "Everything Under the Sun",
+        "creator": "Nickelback & John 5",
+        "duration": 234000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Nickelback",
+                  "artist_mbid": "bc710bcf-8815-42cf-bad2-3f1d12246aeb",
+                  "join_phrase": " & "
+                },
+                {
+                  "artist_credit_name": "John 5",
+                  "artist_mbid": "66ac10d4-37cc-4b84-91dd-4863e3dc9a32",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45652290157,
+              "caa_release_mbid": "ec79219b-e01b-4e6c-b221-b7ec74a1e4fe"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/bc710bcf-8815-42cf-bad2-3f1d12246aeb",
+              "https://musicbrainz.org/artist/66ac10d4-37cc-4b84-91dd-4863e3dc9a32"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/0298f690-c4fb-4900-868e-84685aed459c"
+        ],
+        "title": "Rattle the Cage"
+      },
+      {
+        "album": "Meliora",
+        "creator": "Ghost",
+        "duration": 362093,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Ghost",
+                  "artist_mbid": "2bcf2e02-5bc3-4c76-bf76-41126cb11444",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 19994177277,
+              "caa_release_mbid": "9895854c-6ec0-416f-a49f-1e35ed14f5e4"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/2bcf2e02-5bc3-4c76-bf76-41126cb11444"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/567e824e-1f0b-4db2-ae65-943bff182f55"
+        ],
+        "title": "Cirice"
+      },
+      {
+        "album": "THE DEATH OF PEACE OF MIND",
+        "creator": "Bad Omens",
+        "duration": 175845,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Bad Omens",
+                  "artist_mbid": "eecada09-acfc-472d-ae55-e9e5a43f12d8",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 40597155257,
+              "caa_release_mbid": "85268058-f8ca-4fad-9a94-07d7ec27a33d"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/eecada09-acfc-472d-ae55-e9e5a43f12d8"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/9c84be69-12a8-4872-a2c8-b39766997f24"
+        ],
+        "title": "What do you want from me?"
+      },
+      {
+        "album": "Reload",
+        "creator": "Metallica",
+        "duration": 269693,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Metallica",
+                  "artist_mbid": "65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 1751609374,
+              "caa_release_mbid": "64c581c6-7270-3f3a-8dd2-3fb14a41d679"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/5cb861d0-cccc-4355-a370-52675bd7dc24"
+        ],
+        "title": "Fuel"
+      },
+      {
+        "creator": "thrown",
+        "duration": 146058,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "thrown",
+                  "artist_mbid": "fd012922-72b2-4aa7-b796-012f2177c5af",
+                  "join_phrase": ""
+                }
+              ]
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/fd012922-72b2-4aa7-b796-012f2177c5af"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/2cde0d5a-af4d-4ac8-805b-6d68560d7a97"
+        ],
+        "title": "critic"
+      },
+      {
+        "album": "Mourning",
+        "creator": "Spiritbox",
+        "duration": 256025,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Spiritbox",
+                  "artist_mbid": "9c935736-7530-41e4-b776-1dbcf534c061",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 46130668222,
+              "caa_release_mbid": "15831e2d-02e7-4539-ac81-81e70879e433"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/9c935736-7530-41e4-b776-1dbcf534c061"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/c0e60125-3a0a-4085-bcde-55a22a23d7ed"
+        ],
+        "title": "Mourning"
+      },
+      {
+        "album": "In Your Name",
+        "creator": "Vana",
+        "duration": 282139,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Vana",
+                  "artist_mbid": "4666ad3e-455d-4443-af03-b53d9466a4da",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 44807295390,
+              "caa_release_mbid": "61b36306-aac9-4234-a1ac-d7e8d3afb9c9"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/4666ad3e-455d-4443-af03-b53d9466a4da"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/dd6cec97-2833-4fa4-b8df-e250326b4b8b"
+        ],
+        "title": "In Your Name"
+      },
+      {
+        "album": "The Rising Tied",
+        "creator": "Fort Minor feat. Styles of Beyond",
+        "duration": 230000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Fort Minor",
+                  "artist_mbid": "e1564e98-978b-4947-8698-f6fd6f8b0181",
+                  "join_phrase": " feat. "
+                },
+                {
+                  "artist_credit_name": "Styles of Beyond",
+                  "artist_mbid": "545f9a53-f816-4b59-b196-07d16d01160a",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 28875936991,
+              "caa_release_mbid": "2260aedd-155d-33b0-a4bb-6db7ce3f6598"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/e1564e98-978b-4947-8698-f6fd6f8b0181",
+              "https://musicbrainz.org/artist/545f9a53-f816-4b59-b196-07d16d01160a"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/58efc946-0e19-4131-bc8d-c4d4bb7c2834"
+        ],
+        "title": "Remember the Name"
+      },
+      {
+        "album": "A Fate Worse Than Loneliness",
+        "creator": "Showing Teeth",
+        "duration": 164000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Showing Teeth",
+                  "artist_mbid": "4af64db6-0182-4538-800c-bece70ae3a2a",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 46103804007,
+              "caa_release_mbid": "802320b1-4715-4938-b4b7-98dad095c6d2"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/4af64db6-0182-4538-800c-bece70ae3a2a"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/a14d07b0-d39f-470b-a205-9080456d7fb8"
+        ],
+        "title": "Bad Exchanges"
+      },
+      {
+        "album": "For Those That Wish to Exist",
+        "creator": "Architects",
+        "duration": 247666,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Architects",
+                  "artist_mbid": "05dffdbe-dc6e-4c8d-a075-50a09c4cb45c",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 28676290166,
+              "caa_release_mbid": "669590fc-e87c-43ce-b06d-3459075413a4"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/05dffdbe-dc6e-4c8d-a075-50a09c4cb45c"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/2dca4709-71ab-4f79-852e-1fe8ac4d3112"
+        ],
+        "title": "An Ordinary Extinction"
+      },
+      {
+        "album": "Landfall",
+        "creator": "Wage War",
+        "duration": 222000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Wage War",
+                  "artist_mbid": "653f3412-63c8-4bd8-bce1-a33aaf93a837",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 46092206400,
+              "caa_release_mbid": "1c631dd2-ee56-4f13-ad9b-ef2cc3947b1a"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/653f3412-63c8-4bd8-bce1-a33aaf93a837"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/fbe30e86-f976-4b02-9915-75c7c9075a07"
+        ],
+        "title": "Landfall"
+      },
+      {
+        "album": "This Place Will Become Your Tomb",
+        "creator": "Sleep Token",
+        "duration": 336000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Sleep Token",
+                  "artist_mbid": "775ad383-ac2d-479a-af9d-b561442cb749",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 38019101448,
+              "caa_release_mbid": "1793ac58-977e-4d6f-9fcc-fdcb046cc0a1"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/775ad383-ac2d-479a-af9d-b561442cb749"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/16b56d2b-75d7-467a-b03b-aeeabf752a92"
+        ],
+        "title": "Hypnosis"
+      },
+      {
+        "album": "Count Your Blessings | Repented",
+        "creator": "Bring Me the Horizon",
+        "duration": 268000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Bring Me the Horizon",
+                  "artist_mbid": "074e3847-f67f-49f9-81f1-8c8cea147e8e",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45463496404,
+              "caa_release_mbid": "da5d9108-f02a-435c-895a-f75f4e5f6c74"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/074e3847-f67f-49f9-81f1-8c8cea147e8e"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/a40c16f3-88cb-4512-9cad-bd46db765089"
+        ],
+        "title": "Dehumanized"
+      },
+      {
+        "album": "Anemoia",
+        "creator": "Northlane",
+        "duration": 302322,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Northlane",
+                  "artist_mbid": "f4e44995-1890-42a0-a6c1-9185b71655fa",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45869060421,
+              "caa_release_mbid": "146fcbc8-7852-43b7-a1a3-3386b29016de"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/f4e44995-1890-42a0-a6c1-9185b71655fa"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/93c1c46c-6e97-43bd-b42c-9a794750df74"
+        ],
+        "title": "Evian"
+      },
+      {
+        "album": "Awaken",
+        "creator": "Breaking Benjamin",
+        "duration": 218002,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Breaking Benjamin",
+                  "artist_mbid": "854a1807-025b-42a8-ba8c-2a39717f1d25",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 40385690809,
+              "caa_release_mbid": "210b70dc-4922-4897-81a9-ff3638e1db8b"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/854a1807-025b-42a8-ba8c-2a39717f1d25"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/6cc51a43-5be5-4454-992c-8f9979b8fab1"
+        ],
+        "title": "Awaken"
+      },
+      {
+        "album": "You Are Only As Sick As Your Secrets",
+        "creator": "Self Deception",
+        "duration": 204000,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "Self Deception",
+                  "artist_mbid": "bfb7e36e-b8f6-4c5d-9c43-3fe9ddd7ee12",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 35239103239,
+              "caa_release_mbid": "4d75c584-26ef-4d31-9558-fa2845188ec1"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/bfb7e36e-b8f6-4c5d-9c43-3fe9ddd7ee12"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/c361273f-1c1b-4ee3-b787-b555704b868f"
+        ],
+        "title": "PSYCHO"
+      },
+      {
+        "album": "Blood of Your Empire",
+        "creator": "PRESIDENT",
+        "duration": 212253,
+        "extension": {
+          "https://musicbrainz.org/doc/jspf#track": {
+            "added_at": "2026-11-29T18:02:21.135597+00:00",
+            "added_by": "listenbrainz",
+            "additional_metadata": {
+              "artists": [
+                {
+                  "artist_credit_name": "PRESIDENT",
+                  "artist_mbid": "7449cc7e-5fe0-4fd4-9901-7e715391ee50",
+                  "join_phrase": ""
+                }
+              ],
+              "caa_id": 45190301573,
+              "caa_release_mbid": "1c08de75-8ed9-461d-9f27-4e9c53d3dde0"
+            },
+            "artist_identifiers": [
+              "https://musicbrainz.org/artist/7449cc7e-5fe0-4fd4-9901-7e715391ee50"
+            ]
+          }
+        },
+        "identifier": [
+          "https://musicbrainz.org/recording/24b63472-c28f-4748-8e18-cd33d8177320"
+        ],
+        "title": "dark heaven"
+      }
+    ]
+  }
+}
