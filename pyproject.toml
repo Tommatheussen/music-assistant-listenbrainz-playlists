@@ -1,7 +1,7 @@
 [project]
-name = "community-provider-template"
+name = "listenbrainz-playlists"
 version = "0.0.0"
-description = "A community provider for Music Assistant"
+description = "ListenBrainz Playlists for Music Assistant"
 license = "Apache-2.0"
 requires-python = ">=3.14"
 dependencies = []

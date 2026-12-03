@@ -658,53 +658,6 @@ wheels = [
 ]
 
 [[package]]
-name = "community-provider-template"
-version = "0.0.0"
-source = { virtual = "." }
-
-[package.dev-dependencies]
-dev = [
-    { name = "aiosendspin", extra = ["server"] },
-    { name = "av" },
-    { name = "codespell" },
-    { name = "music-assistant" },
-    { name = "mypy" },
-    { name = "pre-commit" },
-    { name = "pytest" },
-    { name = "pytest-aiohttp" },
-    { name = "pytest-timeout" },
-    { name = "ruff" },
-    { name = "soxr" },
-]
-sendspin = [
-    { name = "aiosendspin", extra = ["server"] },
-    { name = "av" },
-    { name = "soxr" },
-]
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "aiosendspin", extras = ["server"], specifier = "==12.1.0" },
-    { name = "av", specifier = "==19.0.2" },
-    { name = "codespell", specifier = "==2.4.3" },
-    { name = "music-assistant", git = "https://github.com/music-assistant/server?rev=2.11.0.dev2026120303" },
-    { name = "mypy", specifier = "==2.3.0" },
-    { name = "pre-commit", specifier = "==4.6.2" },
-    { name = "pytest", specifier = "==9.1.1" },
-    { name = "pytest-aiohttp", specifier = "==1.1.1" },
-    { name = "pytest-timeout", specifier = "==2.4.0" },
-    { name = "ruff", specifier = "==0.16.5" },
-    { name = "soxr", specifier = "==1.1.0" },
-]
-sendspin = [
-    { name = "aiosendspin", extras = ["server"], specifier = "==12.1.0" },
-    { name = "av", specifier = "==19.0.2" },
-    { name = "soxr", specifier = "==1.1.0" },
-]
-
-[[package]]
 name = "cpace"
 version = "0.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1126,6 +1079,53 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/c1/ea/7421d9e6db894cd6cd788b604b3394a163ded6b942052b6f96c23ccf08e1/librt-0.16.0-cp315-cp315t-win32.whl", hash = "sha256:375bfe6b572a8f6cfc398709356046173bf27e64c4c5edaf5f7062f051fb4bf9", size = 104355, upload-time = "2026-09-29T00:55:04.533Z" },
     { url = "https://files.pythonhosted.org/packages/85/6d/7c31a506eb847bc58aeb2402d58e17605e821f68ab5df5e66fe274a6df41/librt-0.16.0-cp315-cp315t-win_amd64.whl", hash = "sha256:bd3150023d3dc2bc70f3784e59ffa1140d56ddba3d8125b3d6f9f85221279bfc", size = 126134, upload-time = "2026-09-29T00:55:06.017Z" },
     { url = "https://files.pythonhosted.org/packages/36/69/7a5d10ac409c4da0355e054a14371871da9b5557fcc42772cd00181c6cce/librt-0.16.0-cp315-cp315t-win_arm64.whl", hash = "sha256:8ceafb70f2a4f0826f11031942e59c0728fd98da112dc346d4352bde1e486866", size = 116391, upload-time = "2026-09-29T00:55:07.484Z" },
+]
+
+[[package]]
+name = "listenbrainz-playlists"
+version = "0.0.0"
+source = { virtual = "." }
+
+[package.dev-dependencies]
+dev = [
+    { name = "aiosendspin", extra = ["server"] },
+    { name = "av" },
+    { name = "codespell" },
+    { name = "music-assistant" },
+    { name = "mypy" },
+    { name = "pre-commit" },
+    { name = "pytest" },
+    { name = "pytest-aiohttp" },
+    { name = "pytest-timeout" },
+    { name = "ruff" },
+    { name = "soxr" },
+]
+sendspin = [
+    { name = "aiosendspin", extra = ["server"] },
+    { name = "av" },
+    { name = "soxr" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "aiosendspin", extras = ["server"], specifier = "==12.1.0" },
+    { name = "av", specifier = "==19.0.2" },
+    { name = "codespell", specifier = "==2.4.3" },
+    { name = "music-assistant", git = "https://github.com/music-assistant/server?rev=2.11.0.dev2026120303" },
+    { name = "mypy", specifier = "==2.3.0" },
+    { name = "pre-commit", specifier = "==4.6.2" },
+    { name = "pytest", specifier = "==9.1.1" },
+    { name = "pytest-aiohttp", specifier = "==1.1.1" },
+    { name = "pytest-timeout", specifier = "==2.4.0" },
+    { name = "ruff", specifier = "==0.16.5" },
+    { name = "soxr", specifier = "==1.1.0" },
+]
+sendspin = [
+    { name = "aiosendspin", extras = ["server"], specifier = "==12.1.0" },
+    { name = "av", specifier = "==19.0.2" },
+    { name = "soxr", specifier = "==1.1.0" },
 ]
 
 [[package]]
