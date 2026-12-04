@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
+from music_assistant_models.background_task import TaskSchedule
 from music_assistant_models.enums import ProviderFeature
-from music_assistant_models.errors import MediaNotFoundError, SetupFailedError
+from music_assistant_models.errors import SetupFailedError
 
 from music_assistant.constants import CONF_USERNAME
 from music_assistant.models.plugin import PluginProvider
 
 from .api_client import ListenBrainzPlaylistsClient
-from .parsers import parse_playlist
+from .playlist import PlaylistManager
 
 if TYPE_CHECKING:
     from music_assistant_models.config_entries import ProviderConfig
@@ -34,33 +35,46 @@ async def setup(
 class ListenBrainzPlaylistsProvider(PluginProvider):
     """Expose provider-owned playlist metadata without fetching any recordings."""
 
-    _playlists: dict[str, Playlist]
+    username: str
+    api: ListenBrainzPlaylistsClient
+    playlists: PlaylistManager
 
     async def handle_async_init(self) -> None:
-        """Load weekly playlist metadata once for this provider instance's lifetime."""
+        """Restore cached metadata, fetching only for a cold start."""
         username = self.get_setup_value(CONF_USERNAME)
         if not isinstance(username, str) or not username.strip():
             raise SetupFailedError("A ListenBrainz username is required")
-        client = ListenBrainzPlaylistsClient(self.mass)
-        sources = await client.get_createdfor_playlists(username)
-        self._playlists = {
-            source.playlist_id: parse_playlist(source, self.instance_id)
-            for source in sources
-            if source.source_patch in {"weekly-jams", "weekly-exploration"}
-        }
-        self.logger.debug("Loaded %s weekly playlists", len(self._playlists))
+        self.username = username
+        self.api = ListenBrainzPlaylistsClient(self.mass)
+        self.playlists = PlaylistManager(self)
+        await self.playlists.initialize()
+
+    async def loaded_in_mass(self) -> None:
+        """Register managed refreshes after the cached snapshot is available."""
+        task_id = f"refresh_listenbrainz_playlists_{self.instance_id}"
+        self.mass.tasks.register_scheduled_task(
+            task_id=task_id,
+            name="Refresh ListenBrainz playlists",
+            handler=self.playlists.refresh,
+            schedule=TaskSchedule.hourly(every=6),
+            initial_delay=10,
+        )
+
+    @override
+    async def unload(self, is_removed: bool = False) -> None:
+        """Unregister the refresh task and cancel its active work."""
+        self.mass.tasks.unregister_scheduled_task(
+            f"refresh_listenbrainz_playlists_{self.instance_id}",
+            clear_persisted_state=is_removed,
+        )
 
     async def browse(self, path: str) -> list[Playlist]:
         """Return weekly playlists at the provider's browse root."""
-        if path != f"{self.instance_id}://":
-            return []
-        return list(self._playlists.values())
+        return await self.playlists.browse(path)
 
     async def get_playlist(self, prov_playlist_id: str) -> Playlist:
         """Return metadata of a loaded weekly playlist."""
-        if playlist := self._playlists.get(prov_playlist_id):
-            return playlist
-        raise MediaNotFoundError(f"Playlist {prov_playlist_id} not found")
+        return await self.playlists.get_playlist(prov_playlist_id)
 
     async def get_playlist_tracks(self, prov_playlist_id: str, page: int = 0) -> list[Track]:
         """Return no tracks for now; recordings are deliberately not fetched yet."""
