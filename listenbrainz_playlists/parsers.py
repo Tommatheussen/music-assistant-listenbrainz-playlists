@@ -31,8 +31,12 @@ def parse_artist(source: ListenBrainzArtist, provider_instance: str) -> Artist:
     """
     name = source.name or source.artist_mbid or "Unknown Artist"
     artist = Artist(
-        item_id=source.artist_mbid or name,
-        provider=provider_instance,
+        item_id=(
+            external_item_id(ExternalID.MB_ARTIST, source.artist_mbid)
+            if source.artist_mbid
+            else name
+        ),
+        provider=EXTERNAL_ID_PROVIDER if source.artist_mbid else provider_instance,
         name=name,
         provider_mappings=set(),
     )
