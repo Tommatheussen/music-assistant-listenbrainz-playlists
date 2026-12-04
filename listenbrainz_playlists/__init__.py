@@ -1,4 +1,4 @@
-"""Browse ListenBrainz weekly playlist metadata in Music Assistant."""
+"""Browse ListenBrainz weekly playlists in Music Assistant."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ async def setup(
 
 
 class ListenBrainzPlaylistsProvider(PluginProvider):
-    """Expose provider-owned playlist metadata without populating recordings."""
+    """Expose provider-owned playlists with external-ID recording metadata."""
 
     username: str
     api: ListenBrainzPlaylistsClient
@@ -77,6 +77,5 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         return await self.playlists.get_playlist(prov_playlist_id)
 
     async def get_playlist_tracks(self, prov_playlist_id: str, page: int = 0) -> list[Track]:
-        """Return no tracks for now; track population is not implemented yet."""
-        await self.get_playlist(prov_playlist_id)
-        return []
+        """Return the published track page without fetching or resolving recordings."""
+        return await self.playlists.get_playlist_tracks(prov_playlist_id, page=page)
