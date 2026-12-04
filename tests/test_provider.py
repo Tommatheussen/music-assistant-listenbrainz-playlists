@@ -1,36 +1,225 @@
-"""Tests of the provider, loaded by a real server."""
+"""Network-free checks of the metadata-only playlist provider."""
 
-from music_assistant_models.enums import MediaType, ProviderTier
-from music_assistant_models.media_items import Track
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+from music_assistant_models.config_entries import ProviderConfig
+from music_assistant_models.enums import ExternalID, ProviderFeature, ProviderType
+from music_assistant_models.errors import MediaNotFoundError
+from music_assistant_models.media_items import Artist
+from music_assistant_models.provider import ProviderManifest
+
+from listenbrainz_playlists import ListenBrainzPlaylistsProvider, setup
+from listenbrainz_playlists.api_models import (
+    ListenBrainzArtist,
+    ListenBrainzPlaylist,
+    ListenBrainzTrack,
+)
+from listenbrainz_playlists.playlist import PlaylistSnapshot
 from music_assistant.constants import CONF_USERNAME
-from music_assistant.mass import MusicAssistant
-from music_assistant.models.music_provider import MusicProvider
-from tests import DOMAIN
+from music_assistant.controllers.music.media.artists import ArtistsController
+from music_assistant.controllers.tasks.helpers import get_task_schedule_delay
+from tests import DOMAIN, REPOSITORY
 
 
-async def test_provider_loads(mass: MusicAssistant) -> None:
-    """The server loads the provider from this repository as a community provider."""
-    assert mass.get_provider_manifest(DOMAIN).tier == ProviderTier.COMMUNITY
+def source_playlist() -> ListenBrainzPlaylist:
+    """Return synthetic metadata; playlist classification must not depend on the title."""
+    return ListenBrainzPlaylist(
+        playlist_id="00000000-0000-4000-8000-000000000001",
+        title="Synthetic renamed playlist",
+        annotation="<p>Synthetic description</p>",
+        creator="synthetic-bot",
+        date=None,
+        created_for="synthetic-user",
+        source_patch="weekly-jams",
+        last_modified_at=None,
+        expires_at=None,
+        tracks=None,
+    )
 
 
-async def test_search_and_stream(mass: MusicAssistant) -> None:
-    """An added provider finds a track and streams its audio."""
-    step = await mass.config.setup_provider(DOMAIN)
-    step = await mass.config.submit_setup_flow(step.flow_id, {CONF_USERNAME: "synthetic-user"})
-    assert step.result is not None
-    provider = mass.get_provider(step.result["instance_id"])
-    assert isinstance(provider, MusicProvider)
+async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
+    """Construct the real provider with mocked cache, task and configuration boundaries."""
+    mass = MagicMock()
+    mass.config.get.return_value = {CONF_USERNAME: "synthetic-user"}
+    mass.config.decrypt_string.side_effect = lambda value: value
+    mass.cache.get = AsyncMock(return_value=None)
+    mass.cache.set = AsyncMock()
+    mass.music.tracks.get_item_by_external_id = AsyncMock(return_value=None)
+    manifest = ProviderManifest(
+        type=ProviderType.PLUGIN,
+        domain=DOMAIN,
+        name="Synthetic playlist provider",
+        description="Synthetic description",
+        codeowners=[],
+    )
+    config = ProviderConfig(
+        values={}, type=ProviderType.PLUGIN, domain=DOMAIN, instance_id="synthetic-instance"
+    )
+    provider = await setup(mass, manifest, config)
+    assert isinstance(provider, ListenBrainzPlaylistsProvider)
+    return provider, mass
 
-    result = await provider.search("a4", [MediaType.TRACK])
-    assert [track.name for track in result.tracks] == ["Tone A4"]
-    track = result.tracks[0]
-    assert isinstance(track, Track)
 
-    details = await provider.get_stream_details(track.item_id, MediaType.TRACK)
-    audio = provider.get_audio_stream(details)
-    chunk = await anext(audio)
-    await audio.aclose()
-    assert details.audio_format.bit_depth is not None
-    # one second of stereo audio
-    assert len(chunk) == details.audio_format.sample_rate * details.audio_format.bit_depth // 8 * 2
+@pytest.mark.parametrize("cached", [False, True])
+async def test_weekly_playlist_metadata(*, cached: bool) -> None:
+    """Restore before scheduling and keep reads metadata-only for cold and cached starts."""
+    provider, mass = await create_provider()
+    first = source_playlist()
+    second = replace(
+        first,
+        playlist_id="00000000-0000-4000-8000-000000000002",
+        source_patch="weekly-exploration",
+    )
+    excluded = [
+        replace(first, source_patch=patch_name, title="Weekly Jams")
+        for patch_name in ("top-missed-recordings-of-2026", "top-discoveries-of-2026", None)
+    ]
+    if cached:
+        mass.cache.get.return_value = PlaylistSnapshot(sources=(first, *excluded, second)).to_dict()
+    client = MagicMock()
+    client.get_createdfor_playlists = AsyncMock(return_value=[first, *excluded, second])
+    client.get_playlist = AsyncMock()
+    with (
+        patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client),
+        patch("listenbrainz_playlists.playlist.time", return_value=100000),
+    ):
+        await provider.handle_async_init()
+        await provider.loaded_in_mass()
+
+    task_id = "refresh_listenbrainz_playlists_synthetic-instance"
+    mass.tasks.register_scheduled_task.assert_called_once()
+    registration = mass.tasks.register_scheduled_task.call_args.kwargs
+    assert registration["task_id"] == task_id
+    assert registration["handler"] == provider.playlists.refresh
+    assert registration["schedule"].every == 6
+    assert registration["initial_delay"] == 10
+    mass.tasks.run_task.assert_not_called()
+
+    assert provider.supported_features == {ProviderFeature.BROWSE}
+    playlists = await provider.browse("synthetic-instance://")
+    assert [playlist.item_id for playlist in playlists] == [first.playlist_id, second.playlist_id]
+    assert playlists[0].name == first.title
+    assert playlists[0].provider == provider.instance_id
+    assert (await provider.get_playlist(first.playlist_id)).name == first.title
+    assert await provider.get_playlist_tracks(first.playlist_id) == []
+    assert await provider.get_playlist_tracks(first.playlist_id, page=1) == []
+    assert (await provider.get_playlist(second.playlist_id)).name == second.title
+    assert await provider.get_playlist_tracks(second.playlist_id) == []
+    assert await provider.browse("synthetic-instance://unsupported") == []
+    with pytest.raises(MediaNotFoundError):
+        await provider.get_playlist(excluded[0].playlist_id + "-missing")
+    with pytest.raises(MediaNotFoundError):
+        await provider.get_playlist_tracks("synthetic-missing-playlist")
+    if not cached:
+        client.get_createdfor_playlists.assert_awaited_once_with("synthetic-user")
+        mass.cache.set.assert_awaited_once()
+        assert len(mass.cache.set.call_args.args[1]["sources"]) == len([first, *excluded, second])
+    else:
+        client.get_createdfor_playlists.assert_not_awaited()
+        mass.cache.set.assert_not_awaited()
+    client.get_playlist.assert_not_awaited()
+    assert mass.music.mock_calls == []
+    await provider.unload()
+    mass.tasks.unregister_scheduled_task.assert_called_once_with(
+        task_id, clear_persisted_state=False
+    )
+
+
+@pytest.mark.parametrize("restored", [False, True])
+async def test_external_artist_lookup(*, restored: bool) -> None:
+    """Fresh and restored credits route through core external-ID lookup, not this plugin."""
+    provider, mass = await create_provider()
+    credit = ListenBrainzArtist(
+        artist_mbid="00000000-0000-4000-8000-000000000003",
+        name="Synthetic artist",
+        join_phrase="",
+    )
+    recording = ListenBrainzTrack(
+        recording_mbid="00000000-0000-4000-8000-000000000002",
+        title="Synthetic recording",
+        creator=credit.name,
+        album=None,
+        duration_ms=None,
+        artists=(credit,),
+    )
+    source = replace(source_playlist(), tracks=(recording,))
+    client = MagicMock()
+    client.get_createdfor_playlists = AsyncMock(return_value=[replace(source, tracks=None)])
+    client.get_playlist = AsyncMock(return_value=source)
+    if restored:
+        mass.cache.get.return_value = PlaylistSnapshot(sources=(source,)).to_dict()
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
+        await provider.handle_async_init()
+    if not restored:
+        await provider.playlists.refresh()
+    (track,) = await provider.get_playlist_tracks(source.playlist_id)
+    artist = track.artists[0]
+    client.reset_mock()
+
+    assert artist.provider == "external"
+    assert artist.item_id == f"musicbrainz_artistid:{credit.artist_mbid}"
+    resolved = Artist(
+        item_id="synthetic-native-artist",
+        provider="synthetic-music-provider",
+        name="Synthetic artist",
+        provider_mappings=set(),
+    )
+    controller = ArtistsController(mass)
+    with patch.object(
+        controller, "get_item_by_external_id", new=AsyncMock(return_value=resolved)
+    ) as lookup:
+        result = await controller.get(artist.item_id, artist.provider)
+
+    assert result is resolved
+    lookup.assert_awaited_once_with(credit.artist_mbid, ExternalID.MB_ARTIST)
+    mass.music.resolve_visible_provider.assert_not_called()
+    client.get_createdfor_playlists.assert_not_awaited()
+    client.get_playlist.assert_not_awaited()
+    mass.http_session.get.assert_not_called()
+
+
+async def test_playlist_track_delegation() -> None:
+    """The provider serves the manager's cached track page without a metadata lookup."""
+    provider, _ = await create_provider()
+    provider.playlists = MagicMock()
+    provider.playlists.get_playlist_tracks = AsyncMock(return_value=[])
+    provider.playlists.get_playlist = AsyncMock()
+
+    assert await provider.get_playlist_tracks("synthetic-playlist", page=1) == []
+
+    provider.playlists.get_playlist_tracks.assert_awaited_once_with("synthetic-playlist", page=1)
+    provider.playlists.get_playlist.assert_not_awaited()
+
+
+@pytest.mark.parametrize("hours_since_run", [None, 7 * 24, 1])
+async def test_scheduler_startup_delay(hours_since_run: int | None) -> None:
+    """Never-run and overdue tasks start promptly; a future persisted run is respected."""
+    provider, mass = await create_provider()
+    provider.playlists = MagicMock()
+    await provider.loaded_in_mass()
+    registration = mass.tasks.register_scheduled_task.call_args.kwargs
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    last_run = now - timedelta(hours=hours_since_run) if hours_since_run is not None else None
+    delay, _ = get_task_schedule_delay(
+        registration["schedule"],
+        now=now,
+        last_run=last_run,
+        fallback_delay=registration["initial_delay"],
+    )
+    expected = (
+        timedelta(hours=6 - hours_since_run).total_seconds()
+        if hours_since_run is not None and hours_since_run < 6
+        else 10
+    )
+    assert delay == expected
+    mass.tasks.run_task.assert_not_called()
+
+
+async def test_manifest_declares_plugin() -> None:
+    """The community loader must register this as a plugin, not as the old tone source."""
+    manifest = await ProviderManifest.parse(str(REPOSITORY / DOMAIN / "manifest.json"))
+    assert manifest.type == ProviderType.PLUGIN
+    assert manifest.provides == set()

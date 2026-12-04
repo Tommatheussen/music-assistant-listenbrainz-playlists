@@ -80,6 +80,24 @@ async def test_get_playlist() -> None:
     response.json.assert_awaited_once_with(loads=json_loads)
 
 
+async def test_get_playlist_metadata_only() -> None:
+    """Metadata refresh must not decode recordings in a detail response."""
+    mass = MagicMock()
+    playlist_id = "00000000-0000-4000-8000-000000000001"
+    mass.http_session.get.return_value = response_context(
+        {
+            "playlist": {
+                "identifier": f"https://listenbrainz.org/playlist/{playlist_id}",
+                "title": "Synthetic playlist",
+                "track": [{"title": "Synthetic undecodable recording"}],
+            }
+        }
+    )
+    result = await ListenBrainzPlaylistsClient(mass).get_playlist(playlist_id, include_tracks=False)
+    assert result.title == "Synthetic playlist"
+    assert result.tracks is None
+
+
 @pytest.mark.parametrize("count", [1, 25, 0])
 async def test_createdfor_pagination(count: int) -> None:
     """Follow response offsets/counts, unwrap entries, and stop on a zero count."""

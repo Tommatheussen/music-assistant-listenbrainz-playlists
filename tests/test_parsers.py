@@ -48,16 +48,18 @@ def test_parse_playlist() -> None:
     assert playlist.metadata.images is None
 
 
-def test_parse_artist() -> None:
-    """Retain the individual artist identity rather than its joined display credit."""
-    artist_id = "00000000-0000-4000-8000-000000000003"
+@pytest.mark.parametrize("artist_id", ["00000000-0000-4000-8000-000000000003", None])
+def test_parse_artist(artist_id: str | None) -> None:
+    """Use external artist identity only when the source provides a MusicBrainz ID."""
     source = ListenBrainzArtist(artist_mbid=artist_id, name="Synthetic artist", join_phrase=" & ")
 
     artist = parse_artist(source, PROVIDER)
 
     assert isinstance(artist, Artist)
-    assert artist.item_id == artist_id
-    assert artist.provider == PROVIDER
+    assert artist.item_id == (
+        f"musicbrainz_artistid:{artist_id}" if artist_id else "Synthetic artist"
+    )
+    assert artist.provider == ("external" if artist_id else PROVIDER)
     assert artist.name == "Synthetic artist"
     assert artist.get_external_id(ExternalID.MB_ARTIST) == artist_id
     assert artist.provider_mappings == set()
