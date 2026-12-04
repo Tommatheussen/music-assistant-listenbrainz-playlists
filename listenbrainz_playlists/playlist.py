@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from time import time
 from typing import TYPE_CHECKING
 
+from aiohttp import ClientError
 from mashumaro import DataClassDictMixin
 from mashumaro.exceptions import MissingField
-from music_assistant_models.errors import InvalidDataError, MediaNotFoundError
+from music_assistant_models.enums import ExternalID
+from music_assistant_models.errors import InvalidDataError, MediaNotFoundError, MusicAssistantError
 from music_assistant_models.media_items import Artist
 
 from .api_models import ListenBrainzPlaylist
@@ -178,7 +180,29 @@ class PlaylistManager:
         raise MediaNotFoundError(f"Artist {artist_id} not found")
 
     async def get_playlist_tracks(self, playlist_id: str, page: int = 0) -> list[Track]:
-        """Return the published tracks without I/O; the source is served as one page."""
-        if state := self._states.get(playlist_id):
-            return list(state.tracks) if page == 0 else []
-        raise MediaNotFoundError(f"Playlist {playlist_id} not found")
+        """Resolve tracks for the requesting user, retaining unresolved entries."""
+        if (state := self._states.get(playlist_id)) is None:
+            raise MediaNotFoundError(f"Playlist {playlist_id} not found")
+        if page != 0:
+            return []
+
+        lookup = self.provider.mass.music.tracks.get_item_by_external_id
+        resolved: dict[str, Track | None] = {}
+        tracks: list[Track] = []
+        for track in state.tracks:
+            recording_id = track.mbid
+            if not recording_id:
+                tracks.append(track)
+                continue
+            # Keep results local to this listing: another user may see different sources.
+            if recording_id not in resolved:
+                try:
+                    resolved[recording_id] = await lookup(recording_id, ExternalID.MB_RECORDING)
+                except (MusicAssistantError, ClientError, TimeoutError) as err:
+                    self.provider.logger.debug(
+                        "Could not resolve recording %s: %s", recording_id, type(err).__name__
+                    )
+                    resolved[recording_id] = None
+            match = resolved[recording_id]
+            tracks.append(replace(match, position=track.position) if match else track)
+        return tracks
