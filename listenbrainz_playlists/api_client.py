@@ -47,14 +47,17 @@ class ListenBrainzPlaylistsClient(ListenBrainzClient):
                 return playlists
             offset = next_offset
 
-    async def get_playlist(self, playlist_id: str) -> ListenBrainzPlaylist:
+    async def get_playlist(
+        self, playlist_id: str, *, include_tracks: bool = True
+    ) -> ListenBrainzPlaylist:
         """
-        Fetch a public playlist, including its recordings and their metadata.
+        Fetch a public playlist, optionally decoding its recording metadata.
 
         :param playlist_id: The ListenBrainz playlist MBID.
+        :param include_tracks: Whether to decode recordings from the returned payload.
         """
         result = await self._get_data(f"playlist/{quote(playlist_id, safe='')}")
-        return ListenBrainzPlaylist.from_jspf(result["playlist"])
+        return ListenBrainzPlaylist.from_jspf(result["playlist"], include_tracks=include_tracks)
 
     @throttle_with_retries
     async def _get_data(self, endpoint: str) -> Any:

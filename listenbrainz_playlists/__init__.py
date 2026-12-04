@@ -33,7 +33,7 @@ async def setup(
 
 
 class ListenBrainzPlaylistsProvider(PluginProvider):
-    """Expose provider-owned playlist metadata without fetching any recordings."""
+    """Expose provider-owned playlist metadata without populating recordings."""
 
     username: str
     api: ListenBrainzPlaylistsClient
@@ -77,6 +77,6 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         return await self.playlists.get_playlist(prov_playlist_id)
 
     async def get_playlist_tracks(self, prov_playlist_id: str, page: int = 0) -> list[Track]:
-        """Return no tracks for now; recordings are deliberately not fetched yet."""
+        """Return no tracks for now; track population is not implemented yet."""
         await self.get_playlist(prov_playlist_id)
         return []
