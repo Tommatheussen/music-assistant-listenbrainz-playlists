@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from mashumaro import DataClassDictMixin
 from mashumaro.exceptions import MissingField
 from music_assistant_models.errors import InvalidDataError, MediaNotFoundError
+from music_assistant_models.media_items import Artist
 
 from .api_models import ListenBrainzPlaylist
 from .parsers import parse_playlist, parse_track
@@ -162,6 +163,19 @@ class PlaylistManager:
         if state := self._states.get(playlist_id):
             return state.playlist
         raise MediaNotFoundError(f"Playlist {playlist_id} not found")
+
+    async def get_artist(self, artist_id: str) -> Artist:
+        """Return a source-owned credit already present in the published tracks."""
+        for state in self._states.values():
+            for track in state.tracks:
+                for artist in track.artists:
+                    if (
+                        isinstance(artist, Artist)
+                        and artist.provider == self.provider.instance_id
+                        and artist.item_id == artist_id
+                    ):
+                        return artist
+        raise MediaNotFoundError(f"Artist {artist_id} not found")
 
     async def get_playlist_tracks(self, playlist_id: str, page: int = 0) -> list[Track]:
         """Return the published tracks without I/O; the source is served as one page."""

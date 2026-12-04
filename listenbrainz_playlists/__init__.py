@@ -16,7 +16,7 @@ from .playlist import PlaylistManager
 
 if TYPE_CHECKING:
     from music_assistant_models.config_entries import ProviderConfig
-    from music_assistant_models.media_items import Playlist, Track
+    from music_assistant_models.media_items import Artist, Playlist, Track
     from music_assistant_models.provider import ProviderManifest
 
     from music_assistant.mass import MusicAssistant
@@ -75,6 +75,10 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     async def get_playlist(self, prov_playlist_id: str) -> Playlist:
         """Return metadata of a loaded weekly playlist."""
         return await self.playlists.get_playlist(prov_playlist_id)
+
+    async def get_artist(self, prov_artist_id: str) -> Artist:
+        """Return the published artist credit without external lookups."""
+        return await self.playlists.get_artist(prov_artist_id)
 
     async def get_playlist_tracks(self, prov_playlist_id: str, page: int = 0) -> list[Track]:
         """Return the published track page without fetching or resolving recordings."""
