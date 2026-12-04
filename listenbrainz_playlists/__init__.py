@@ -1,4 +1,4 @@
-"""Browse ListenBrainz Weekly Jams playlist metadata in Music Assistant."""
+"""Browse ListenBrainz weekly playlist metadata in Music Assistant."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     _playlists: dict[str, Playlist]
 
     async def handle_async_init(self) -> None:
-        """Load Weekly Jams metadata once for this provider instance's lifetime."""
+        """Load weekly playlist metadata once for this provider instance's lifetime."""
         username = self.get_setup_value(CONF_USERNAME)
         if not isinstance(username, str) or not username.strip():
             raise SetupFailedError("A ListenBrainz username is required")
@@ -46,18 +46,18 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         self._playlists = {
             source.playlist_id: parse_playlist(source, self.instance_id)
             for source in sources
-            if source.source_patch == "weekly-jams"
+            if source.source_patch in {"weekly-jams", "weekly-exploration"}
         }
-        self.logger.debug("Loaded %s Weekly Jams playlists", len(self._playlists))
+        self.logger.debug("Loaded %s weekly playlists", len(self._playlists))
 
     async def browse(self, path: str) -> list[Playlist]:
-        """Return Weekly Jams playlists at the provider's browse root."""
+        """Return weekly playlists at the provider's browse root."""
         if path != f"{self.instance_id}://":
             return []
         return list(self._playlists.values())
 
     async def get_playlist(self, prov_playlist_id: str) -> Playlist:
-        """Return metadata of a loaded Weekly Jams playlist."""
+        """Return metadata of a loaded weekly playlist."""
         if playlist := self._playlists.get(prov_playlist_id):
             return playlist
         raise MediaNotFoundError(f"Playlist {prov_playlist_id} not found")
