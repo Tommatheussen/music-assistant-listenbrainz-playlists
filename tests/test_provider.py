@@ -17,7 +17,7 @@ from listenbrainz_playlists.api_models import (
     ListenBrainzPlaylist,
     ListenBrainzTrack,
 )
-from listenbrainz_playlists.playlist import PlaylistSnapshot
+from listenbrainz_playlists.playlist import ListenBrainzPlaylistCollection
 from music_assistant.constants import CONF_USERNAME
 from music_assistant.controllers.music.media.artists import ArtistsController
 from music_assistant.controllers.tasks.helpers import get_task_schedule_delay
@@ -78,7 +78,9 @@ async def test_weekly_playlist_metadata(*, cached: bool) -> None:
         for patch_name in ("top-missed-recordings-of-2026", "top-discoveries-of-2026", None)
     ]
     if cached:
-        mass.cache.get.return_value = PlaylistSnapshot(sources=(first, *excluded, second)).to_dict()
+        mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+            sources=(first, *excluded, second)
+        ).to_dict()
     client = MagicMock()
     client.get_createdfor_playlists = AsyncMock(return_value=[first, *excluded, second])
     client.get_playlist = AsyncMock()
@@ -150,7 +152,7 @@ async def test_external_artist_lookup(*, restored: bool) -> None:
     client.get_createdfor_playlists = AsyncMock(return_value=[replace(source, tracks=None)])
     client.get_playlist = AsyncMock(return_value=source)
     if restored:
-        mass.cache.get.return_value = PlaylistSnapshot(sources=(source,)).to_dict()
+        mass.cache.get.return_value = ListenBrainzPlaylistCollection(sources=(source,)).to_dict()
     with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
         await provider.handle_async_init()
     if not restored:

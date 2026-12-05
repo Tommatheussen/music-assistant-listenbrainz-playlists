@@ -17,8 +17,8 @@ from listenbrainz_playlists.api_models import ListenBrainzPlaylist, ListenBrainz
 from listenbrainz_playlists.playlist import (
     CACHE_KEY,
     CACHE_RETENTION,
+    ListenBrainzPlaylistCollection,
     PlaylistManager,
-    PlaylistSnapshot,
 )
 from music_assistant.controllers.cache import CacheController
 from music_assistant.mass import MusicAssistant
@@ -103,7 +103,9 @@ async def test_list_tracks_resolves_recordings(manager: tuple[PlaylistManager, M
     recording = source_recording()
     unavailable = replace(recording, recording_mbid="00000000-0000-4000-8000-000000000003")
     source = replace(source_playlist(), tracks=(recording, unavailable, recording))
-    provider.mass.cache.get.return_value = PlaylistSnapshot(sources=(source,)).to_dict()
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(source,)
+    ).to_dict()
     resolved = Track(
         item_id="synthetic-native-track",
         provider="synthetic-music-provider",
@@ -185,10 +187,10 @@ async def test_cached_startup(
 ) -> None:
     """Restore immediately and use only source expiration to decide freshness."""
     playlists, provider = manager
-    snapshot = PlaylistSnapshot(
+    source_playlists = ListenBrainzPlaylistCollection(
         sources=(replace(source_playlist(), expires_at=expires_at, tracks=()),)
     )
-    provider.mass.cache.get.return_value = snapshot.to_dict()
+    provider.mass.cache.get.return_value = source_playlists.to_dict()
     with patch("listenbrainz_playlists.playlist.time", return_value=10000):
         await playlists.initialize()
         assert playlists.needs_refresh is expected_stale
@@ -200,25 +202,28 @@ async def test_cached_startup(
 async def test_cached_empty_listing(manager: tuple[PlaylistManager, MagicMock]) -> None:
     """A saved empty collection is a successful result, not a cold-start miss."""
     playlists, provider = manager
-    provider.mass.cache.get.return_value = PlaylistSnapshot(sources=()).to_dict()
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(sources=()).to_dict()
     with patch("listenbrainz_playlists.playlist.time", return_value=10001):
         await playlists.initialize()
         assert not playlists.needs_refresh
         await playlists.refresh()
     assert await playlists.browse("synthetic-instance://") == []
     provider.api.get_createdfor_playlists.assert_not_awaited()
+    provider.api.get_playlist.assert_not_awaited()
+    provider.mass.cache.set.assert_not_awaited()
 
 
-async def test_refresh_skips_fresh_snapshot(manager: tuple[PlaylistManager, MagicMock]) -> None:
-    """The scheduled callback itself avoids fetching when the restored snapshot is fresh."""
+async def test_refresh_skips_fresh_playlists(manager: tuple[PlaylistManager, MagicMock]) -> None:
+    """Skip discovery, detail requests, and cache writes when known playlists are fresh."""
     playlists, provider = manager
-    provider.mass.cache.get.return_value = PlaylistSnapshot(
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
         sources=(replace(source_playlist(), tracks=()),)
     ).to_dict()
     with patch("listenbrainz_playlists.playlist.time", return_value=10001):
         await playlists.initialize()
         await playlists.refresh()
     provider.api.get_createdfor_playlists.assert_not_awaited()
+    provider.api.get_playlist.assert_not_awaited()
     provider.mass.cache.set.assert_not_awaited()
 
 
@@ -233,12 +238,12 @@ async def test_invalid_cached_snapshot(manager: tuple[PlaylistManager, MagicMock
 
 
 @pytest.mark.parametrize("failure_stage", ["fetch", "persist", "missing_tracks"])
-async def test_refresh_failure_keeps_snapshot(
+async def test_refresh_failure_keeps_published_playlist(
     manager: tuple[PlaylistManager, MagicMock], failure_stage: str
 ) -> None:
     """A fetch/cache-write failure cannot replace the last published metadata or expiry."""
     playlists, provider = manager
-    provider.mass.cache.get.return_value = PlaylistSnapshot(
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
         sources=(
             replace(
                 source_playlist(),
@@ -279,7 +284,9 @@ async def test_later_failure_preserves_completed_refresh(
     playlists, provider = manager
     first = replace(source_playlist(), expires_at="1970-01-01T00:00:00+00:00")
     second = replace(first, playlist_id="00000000-0000-4000-8000-000000000002")
-    provider.mass.cache.get.return_value = PlaylistSnapshot(sources=(first, second)).to_dict()
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(first, second)
+    ).to_dict()
     await playlists.initialize()
     replacement = replace(source_playlist(), title="Synthetic updated playlist", tracks=())
 
@@ -303,13 +310,15 @@ async def test_later_failure_preserves_completed_refresh(
 
 
 async def test_refresh_only_expired_playlist(manager: tuple[PlaylistManager, MagicMock]) -> None:
-    """Refresh stable IDs independently without rediscovering or replacing fresh neighbours."""
+    """Refresh expired IDs independently without replacing fresh neighbours."""
     playlists, provider = manager
     expired = replace(source_playlist(), expires_at="1970-01-01T00:00:00+00:00")
     fresh = replace(
         source_playlist(), playlist_id="00000000-0000-4000-8000-000000000002", tracks=()
     )
-    provider.mass.cache.get.return_value = PlaylistSnapshot(sources=(expired, fresh)).to_dict()
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(expired, fresh)
+    ).to_dict()
     await playlists.initialize()
     original_fresh = await playlists.get_playlist(fresh.playlist_id)
     updated = replace(source_playlist(), title="Synthetic updated playlist", tracks=())

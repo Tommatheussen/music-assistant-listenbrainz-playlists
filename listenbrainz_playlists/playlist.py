@@ -28,18 +28,18 @@ WEEKLY_PATCHES = {"weekly-jams", "weekly-exploration"}
 
 
 @dataclass(frozen=True, kw_only=True)
-class PlaylistSnapshot(DataClassDictMixin):
-    """Known playlist IDs with their latest source metadata."""
+class ListenBrainzPlaylistCollection(DataClassDictMixin):
+    """Cached ListenBrainz playlist metadata and fetched recordings."""
 
     sources: tuple[ListenBrainzPlaylist, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
-class PlaylistState:
+class ManagedPlaylist:
     """One playlist's source data and published metadata and tracks."""
 
     source: ListenBrainzPlaylist
-    playlist: Playlist
+    media_item: Playlist
     tracks: tuple[Track, ...]
 
     @property
@@ -60,13 +60,15 @@ class PlaylistManager:
     def __init__(self, provider: ListenBrainzPlaylistsProvider) -> None:
         """Initialize an empty collection for the owning provider."""
         self.provider = provider
-        self._states: dict[str, PlaylistState] = {}
-        self._snapshot: PlaylistSnapshot | None = None
+        self._playlists: dict[str, ManagedPlaylist] = {}
+        self._source_playlists: ListenBrainzPlaylistCollection | None = None
 
     @property
     def needs_refresh(self) -> bool:
         """Report whether any known supported playlist has expired."""
-        return self._snapshot is None or any(state.needs_refresh for state in self._states.values())
+        return self._source_playlists is None or any(
+            playlist.needs_refresh for playlist in self._playlists.values()
+        )
 
     async def initialize(self) -> None:
         """Restore known playlists or discover them on a cache miss, without detail requests."""
@@ -75,49 +77,53 @@ class PlaylistManager:
         )
         if cached is not None:
             try:
-                snapshot = PlaylistSnapshot.from_dict(cached)
-                states = self._create_states(snapshot)
+                snapshot = ListenBrainzPlaylistCollection.from_dict(cached)
+                playlists = self._build_playlists(snapshot)
             except MissingField, TypeError, ValueError, AttributeError:
                 self.provider.logger.warning("Ignoring invalid cached playlist metadata")
             else:
-                self._states = states
-                self._snapshot = snapshot
-                self.provider.logger.debug("Restored %s cached weekly playlists", len(states))
+                self._playlists = playlists
+                self._source_playlists = snapshot
+                self.provider.logger.debug("Restored %s cached weekly playlists", len(playlists))
                 return
         await self._fetch_initial_playlists()
 
     async def _fetch_initial_playlists(self) -> None:
         """Fetch, persist and publish the initial playlist listing."""
         sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
-        snapshot = PlaylistSnapshot(sources=tuple(sources))
-        states = self._create_states(snapshot)
-        await self._store_snapshot(snapshot)
-        self._states = states
-        self._snapshot = snapshot
-        self.provider.logger.debug("Discovered %s weekly playlists", len(states))
+        snapshot = ListenBrainzPlaylistCollection(sources=tuple(sources))
+        playlists = self._build_playlists(snapshot)
+        await self._store_source_playlist_snapshot(snapshot)
+        self._playlists = playlists
+        self._source_playlists = snapshot
+        self.provider.logger.debug("Discovered %s weekly playlists", len(playlists))
 
-    def _create_states(self, snapshot: PlaylistSnapshot) -> dict[str, PlaylistState]:
+    def _build_playlists(
+        self, snapshot: ListenBrainzPlaylistCollection
+    ) -> dict[str, ManagedPlaylist]:
         """Select supported playlists from the complete discovery listing."""
         return {
-            source.playlist_id: self._create_state(source)
+            source.playlist_id: self._build_playlist(source)
             for source in snapshot.sources
             if source.source_patch in WEEKLY_PATCHES
         }
 
-    def _create_state(self, source: ListenBrainzPlaylist) -> PlaylistState:
+    def _build_playlist(self, source: ListenBrainzPlaylist) -> ManagedPlaylist:
         """Convert one source playlist and its ordered recordings without resolving them."""
         tracks = tuple(
             parse_track(recording, self.provider.instance_id) for recording in source.tracks or ()
         )
         for position, track in enumerate(tracks, 1):
             track.position = position
-        return PlaylistState(
+        return ManagedPlaylist(
             source=source,
-            playlist=parse_playlist(source, self.provider.instance_id),
+            media_item=parse_playlist(source, self.provider.instance_id),
             tracks=tracks,
         )
 
-    async def _store_snapshot(self, snapshot: PlaylistSnapshot) -> None:
+    async def _store_source_playlist_snapshot(
+        self, snapshot: ListenBrainzPlaylistCollection
+    ) -> None:
         """Persist known IDs and their current metadata under the configured username."""
         await self.provider.mass.cache.set(
             CACHE_KEY,
@@ -129,47 +135,47 @@ class PlaylistManager:
 
     async def refresh(self) -> None:
         """Populate unfetched or expired known playlists without repeating discovery."""
-        for state in tuple(self._states.values()):
-            if state.needs_refresh:
-                await self._refresh_playlist(state)
+        for playlist in tuple(self._playlists.values()):
+            if playlist.needs_refresh:
+                await self._refresh_playlist(playlist)
 
-    async def _refresh_playlist(self, state: PlaylistState) -> None:
+    async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
         """Persist and publish one replacement, leaving every other playlist untouched."""
-        playlist_id = state.source.playlist_id
+        playlist_id = playlist.source.playlist_id
         source = await self.provider.api.get_playlist(playlist_id, include_tracks=True)
         if source.playlist_id != playlist_id or source.source_patch not in WEEKLY_PATCHES:
             raise InvalidDataError("Unexpected playlist metadata returned by ListenBrainz")
         if source.tracks is None:
             raise InvalidDataError("ListenBrainz playlist details did not include recordings")
-        replacement = self._create_state(source)
-        assert self._snapshot is not None
-        snapshot = PlaylistSnapshot(
+        refreshed_playlist = self._build_playlist(source)
+        assert self._source_playlists is not None
+        snapshot = ListenBrainzPlaylistCollection(
             sources=tuple(
                 source if entry.playlist_id == playlist_id else entry
-                for entry in self._snapshot.sources
+                for entry in self._source_playlists.sources
             )
         )
-        await self._store_snapshot(snapshot)
-        self._states[playlist_id] = replacement
-        self._snapshot = snapshot
+        await self._store_source_playlist_snapshot(snapshot)
+        self._playlists[playlist_id] = refreshed_playlist
+        self._source_playlists = snapshot
         self.provider.logger.debug("Refreshed playlist %s", playlist_id)
 
     async def browse(self, path: str) -> list[Playlist]:
         """Return current playlist metadata without I/O."""
         if path != f"{self.provider.instance_id}://":
             return []
-        return [state.playlist for state in self._states.values()]
+        return [playlist.media_item for playlist in self._playlists.values()]
 
     async def get_playlist(self, playlist_id: str) -> Playlist:
         """Return published metadata, or report a missing playlist."""
-        if state := self._states.get(playlist_id):
-            return state.playlist
+        if playlist := self._playlists.get(playlist_id):
+            return playlist.media_item
         raise MediaNotFoundError(f"Playlist {playlist_id} not found")
 
     async def get_artist(self, artist_id: str) -> Artist:
         """Return a source-owned credit already present in the published tracks."""
-        for state in self._states.values():
-            for track in state.tracks:
+        for playlist in self._playlists.values():
+            for track in playlist.tracks:
                 for artist in track.artists:
                     if (
                         isinstance(artist, Artist)
@@ -181,7 +187,7 @@ class PlaylistManager:
 
     async def get_playlist_tracks(self, playlist_id: str, page: int = 0) -> list[Track]:
         """Resolve tracks for the requesting user, retaining unresolved entries."""
-        if (state := self._states.get(playlist_id)) is None:
+        if (playlist := self._playlists.get(playlist_id)) is None:
             raise MediaNotFoundError(f"Playlist {playlist_id} not found")
         if page != 0:
             return []
@@ -189,7 +195,7 @@ class PlaylistManager:
         lookup = self.provider.mass.music.tracks.get_item_by_external_id
         resolved: dict[str, Track | None] = {}
         tracks: list[Track] = []
-        for track in state.tracks:
+        for track in playlist.tracks:
             recording_id = track.mbid
             if not recording_id:
                 tracks.append(track)
