@@ -7,6 +7,6 @@
   },
   "manifest": {
     "name": "ListenBrainz Playlists",
-    "description": "Ontdek persoonlijke afspeellijsten die ListenBrainz op basis van je luistergeschiedenis genereert, waaronder Weekly Jams, Weekly Exploration en jaarlijkse ontdekkingen, rechtstreeks in Music Assistant."
+    "description": "Blader door je Weekly Jams- en Weekly Exploration-afspeellijsten van ListenBrainz en speel overeenkomende nummers af via je muziekbronnen in Music Assistant."
   }
 }
