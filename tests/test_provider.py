@@ -118,7 +118,8 @@ async def test_weekly_playlist_metadata(*, cached: bool) -> None:
     if not cached:
         client.get_createdfor_playlists.assert_awaited_once_with("synthetic-user")
         mass.cache.set.assert_awaited_once()
-        assert len(mass.cache.set.call_args.args[1]["sources"]) == len([first, *excluded, second])
+        persisted = ListenBrainzPlaylistCollection.from_dict(mass.cache.set.call_args.args[1])
+        assert persisted.sources == (first, second)
     else:
         client.get_createdfor_playlists.assert_not_awaited()
         mass.cache.set.assert_not_awaited()
