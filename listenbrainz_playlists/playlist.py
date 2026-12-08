@@ -55,7 +55,7 @@ class ManagedPlaylist:
 
 
 class PlaylistManager:
-    """Discover playlists once and maintain each supported playlist independently."""
+    """Discover weekly playlists and retain previously loaded playlists."""
 
     def __init__(self, provider: ListenBrainzPlaylistsProvider) -> None:
         """Initialize an empty collection for the owning provider."""
@@ -86,17 +86,7 @@ class PlaylistManager:
                 self._source_playlists = snapshot
                 self.provider.logger.debug("Restored %s cached weekly playlists", len(playlists))
                 return
-        await self._fetch_initial_playlists()
-
-    async def _fetch_initial_playlists(self) -> None:
-        """Fetch, persist and publish the initial playlist listing."""
-        sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
-        snapshot = ListenBrainzPlaylistCollection(sources=tuple(sources))
-        playlists = self._build_playlists(snapshot)
-        await self._store_source_playlist_snapshot(snapshot)
-        self._playlists = playlists
-        self._source_playlists = snapshot
-        self.provider.logger.debug("Discovered %s weekly playlists", len(playlists))
+        await self._discover_playlists()
 
     def _build_playlists(
         self, snapshot: ListenBrainzPlaylistCollection
@@ -134,10 +124,43 @@ class PlaylistManager:
         )
 
     async def refresh(self) -> None:
-        """Populate unfetched or expired known playlists without repeating discovery."""
-        for playlist in tuple(self._playlists.values()):
-            if playlist.needs_refresh:
+        """Discover new playlists and refresh only playlists still listed by ListenBrainz."""
+        listed_ids = await self._discover_playlists()
+        for playlist_id, playlist in tuple(self._playlists.items()):
+            if playlist_id in listed_ids and playlist.needs_refresh:
                 await self._refresh_playlist(playlist)
+
+    async def _discover_playlists(self) -> set[str]:
+        """Add newly listed playlists and return the supported IDs currently listed."""
+        sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
+        listed_playlists = {
+            source.playlist_id: source
+            for source in sources
+            if source.source_patch in WEEKLY_PATCHES
+        }
+        new_sources = {
+            playlist_id: source
+            for playlist_id, source in listed_playlists.items()
+            if playlist_id not in self._playlists
+        }
+        if self._source_playlists is None:
+            source_playlists = tuple(listed_playlists.values())
+        elif new_sources:
+            merged = {source.playlist_id: source for source in self._source_playlists.sources}
+            merged.update(new_sources)
+            source_playlists = tuple(merged.values())
+        else:
+            return set(listed_playlists)
+
+        snapshot = ListenBrainzPlaylistCollection(sources=source_playlists)
+        new_playlists = {
+            playlist_id: self._build_playlist(source) for playlist_id, source in new_sources.items()
+        }
+        await self._store_source_playlist_snapshot(snapshot)
+        self._playlists.update(new_playlists)
+        self._source_playlists = snapshot
+        self.provider.logger.debug("Discovered %s weekly playlists", len(new_playlists))
+        return set(listed_playlists)
 
     async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
         """Persist and publish one replacement, leaving every other playlist untouched."""
