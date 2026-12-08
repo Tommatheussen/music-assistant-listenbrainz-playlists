@@ -8,5 +8,6 @@
   "provides": [],
   "requirements": [],
   "documentation": "https://github.com/Tommatheussen/music-assistant-listenbrainz-playlists#readme",
+  "support_url": "https://github.com/Tommatheussen/music-assistant-listenbrainz-playlists",
   "multi_instance": false
 }
