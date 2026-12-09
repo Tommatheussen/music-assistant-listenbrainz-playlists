@@ -69,6 +69,9 @@ class ListenBrainzPlaylistsClient(ListenBrainzClient):
         ) as response:
             if response.status == 429:
                 backoff_time = parse_retry_after(response.headers.get("X-RateLimit-Reset-In"))
+                self.logger.debug(
+                    "ListenBrainz rate limited playlist request; cooldown=%s", backoff_time
+                )
                 raise RateLimited("ListenBrainz rate limit", backoff_time=backoff_time)
             response.raise_for_status()
             return await response.json(loads=json_loads)
