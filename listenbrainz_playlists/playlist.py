@@ -18,6 +18,8 @@ from .api_models import ListenBrainzPlaylist
 from .parsers import parse_playlist, parse_track
 
 if TYPE_CHECKING:
+    from logging import Logger
+
     from music_assistant_models.media_items import Playlist, Track
 
     from . import ListenBrainzPlaylistsProvider
@@ -64,6 +66,11 @@ class PlaylistManager:
         self._source_playlists: ListenBrainzPlaylistCollection | None = None
 
     @property
+    def logger(self) -> Logger:
+        """Return the owning provider's logger."""
+        return self.provider.logger
+
+    @property
     def needs_refresh(self) -> bool:
         """Report whether any known supported playlist has expired."""
         return self._source_playlists is None or any(
@@ -72,6 +79,7 @@ class PlaylistManager:
 
     async def initialize(self) -> None:
         """Restore known playlists or discover them on a cache miss, without detail requests."""
+        self.logger.debug("Loading cached playlist collection")
         cached = await self.provider.mass.cache.get(
             CACHE_KEY, provider=self.provider.instance_id, checksum=self.provider.username
         )
@@ -80,12 +88,13 @@ class PlaylistManager:
                 snapshot = ListenBrainzPlaylistCollection.from_dict(cached)
                 playlists = self._build_playlists(snapshot)
             except MissingField, TypeError, ValueError, AttributeError:
-                self.provider.logger.warning("Ignoring invalid cached playlist metadata")
+                self.logger.warning("Ignoring invalid cached playlist metadata")
             else:
                 self._playlists = playlists
                 self._source_playlists = snapshot
-                self.provider.logger.debug("Restored %s cached weekly playlists", len(playlists))
+                self.logger.debug("Restored %s cached weekly playlists", len(playlists))
                 return
+        self.logger.debug("No usable cached playlist collection; discovering playlists")
         await self._discover_playlists()
 
     def _build_playlists(
@@ -125,10 +134,20 @@ class PlaylistManager:
 
     async def refresh(self) -> None:
         """Discover new playlists and refresh only playlists still listed by ListenBrainz."""
+        self.logger.debug("Starting playlist refresh (%s known)", len(self._playlists))
         listed_ids = await self._discover_playlists()
+        refreshed = 0
         for playlist_id, playlist in tuple(self._playlists.items()):
-            if playlist_id in listed_ids and playlist.needs_refresh:
+            if playlist_id not in listed_ids:
+                self.logger.debug("Keeping unlisted playlist %s without refresh", playlist_id)
+            elif not playlist.needs_refresh:
+                self.logger.debug("Skipping fresh playlist %s", playlist_id)
+            else:
                 await self._refresh_playlist(playlist)
+                refreshed += 1
+        self.logger.debug(
+            "Playlist refresh complete: %s refreshed, %s retained", refreshed, len(self._playlists)
+        )
 
     async def _discover_playlists(self) -> set[str]:
         """Add newly listed playlists and return the supported IDs currently listed."""
@@ -143,6 +162,12 @@ class PlaylistManager:
             for playlist_id, source in listed_playlists.items()
             if playlist_id not in self._playlists
         }
+        self.logger.debug(
+            "Playlist discovery: %s returned, %s supported, %s new",
+            len(sources),
+            len(listed_playlists),
+            len(new_sources),
+        )
         if self._source_playlists is None:
             source_playlists = tuple(listed_playlists.values())
         elif new_sources:
@@ -159,12 +184,18 @@ class PlaylistManager:
         await self._store_source_playlist_snapshot(snapshot)
         self._playlists.update(new_playlists)
         self._source_playlists = snapshot
-        self.provider.logger.debug("Discovered %s weekly playlists", len(new_playlists))
+        self.logger.debug("Discovered %s weekly playlists", len(new_playlists))
         return set(listed_playlists)
 
     async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
         """Persist and publish one replacement, leaving every other playlist untouched."""
         playlist_id = playlist.source.playlist_id
+        self.logger.debug(
+            "Refreshing playlist %s (recordings loaded=%s, expires_at=%s)",
+            playlist_id,
+            playlist.source.tracks is not None,
+            playlist.source.expires_at,
+        )
         source = await self.provider.api.get_playlist(playlist_id, include_tracks=True)
         if source.playlist_id != playlist_id or source.source_patch not in WEEKLY_PATCHES:
             raise InvalidDataError("Unexpected playlist metadata returned by ListenBrainz")
@@ -181,7 +212,12 @@ class PlaylistManager:
         await self._store_source_playlist_snapshot(snapshot)
         self._playlists[playlist_id] = refreshed_playlist
         self._source_playlists = snapshot
-        self.provider.logger.debug("Refreshed playlist %s", playlist_id)
+        self.logger.debug(
+            "Persisted and published playlist %s: %s recordings, expires_at=%s",
+            playlist_id,
+            len(refreshed_playlist.tracks),
+            source.expires_at,
+        )
 
     async def browse(self, path: str) -> list[Playlist]:
         """Return current playlist metadata without I/O."""
@@ -215,6 +251,9 @@ class PlaylistManager:
         if page != 0:
             return []
 
+        self.logger.debug(
+            "Listing playlist %s: resolving %s recording rows", playlist_id, len(playlist.tracks)
+        )
         lookup = self.provider.mass.music.tracks.get_item_by_external_id
         resolved: dict[str, Track | None] = {}
         tracks: list[Track] = []
@@ -227,11 +266,25 @@ class PlaylistManager:
             if recording_id not in resolved:
                 try:
                     resolved[recording_id] = await lookup(recording_id, ExternalID.MB_RECORDING)
+                    match = resolved[recording_id]
+                    if match is None:
+                        self.logger.debug(
+                            "No match for recording %s; retaining external entry", recording_id
+                        )
+                    else:
+                        self.logger.debug("Resolved recording %s to %s", recording_id, match.uri)
                 except (MusicAssistantError, ClientError, TimeoutError) as err:
-                    self.provider.logger.debug(
+                    self.logger.debug(
                         "Could not resolve recording %s: %s", recording_id, type(err).__name__
                     )
                     resolved[recording_id] = None
             match = resolved[recording_id]
             tracks.append(replace(match, position=track.position) if match else track)
+        self.logger.debug(
+            "Listed playlist %s: %s rows, %s unique recordings matched, %s unmatched",
+            playlist_id,
+            len(tracks),
+            sum(match is not None for match in resolved.values()),
+            sum(match is None for match in resolved.values()),
+        )
         return tracks

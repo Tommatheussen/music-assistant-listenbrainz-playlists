@@ -41,17 +41,23 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
 
     async def handle_async_init(self) -> None:
         """Restore cached metadata, fetching only for a cold start."""
+        self.logger.debug("Initializing ListenBrainz playlists")
+
         username = self.get_setup_value(CONF_USERNAME)
         if not isinstance(username, str) or not username.strip():
             raise SetupFailedError("A ListenBrainz username is required")
         self.username = username
+
         self.api = ListenBrainzPlaylistsClient(self.mass)
+        self.api.logger = self.logger
+
         self.playlists = PlaylistManager(self)
         await self.playlists.initialize()
 
     async def loaded_in_mass(self) -> None:
         """Register managed refreshes after the cached snapshot is available."""
         task_id = f"refresh_listenbrainz_playlists_{self.instance_id}"
+        self.logger.debug("Registering playlist refresh task %s (every 6 hours)", task_id)
         self.mass.tasks.register_scheduled_task(
             task_id=task_id,
             name="Refresh ListenBrainz playlists",
@@ -63,6 +69,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     @override
     async def unload(self, is_removed: bool = False) -> None:
         """Unregister the refresh task and cancel its active work."""
+        self.logger.debug("Unregistering playlist refresh task (removed=%s)", is_removed)
         self.mass.tasks.unregister_scheduled_task(
             f"refresh_listenbrainz_playlists_{self.instance_id}",
             clear_persisted_state=is_removed,
