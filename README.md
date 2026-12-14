@@ -12,7 +12,8 @@ matching tracks through the music sources you already use.
    this repository instead, see [Development](#development).
 2. Add **ListenBrainz Playlists** under **Settings → Plugins** and enter your ListenBrainz
    username. You don't need a ListenBrainz password or API token.
-3. Go to **Browse → ListenBrainz Playlists**, pick a playlist, and press **Play**.
+3. Go to **Library → Playlists** for the [four weekly playlists](#library-playlists-and-automations),
+   or **Browse → ListenBrainz Playlists** to pick an individual edition.
 
 You need at least one music source set up in Music Assistant for playback. ListenBrainz provides
 the playlists, not the audio. Tracks that Music Assistant can't match to your library or music
@@ -24,9 +25,24 @@ default, so playlists that ListenBrainz no longer lists are removed from Browse 
 the next successful check. Turn it on to keep those cached playlists without refreshing their
 tracks. All supported playlists still listed by ListenBrainz remain visible.
 
-The plugin doesn't generate playlists, edit them on ListenBrainz, or add them to your Music
-Assistant library. Only playlists ListenBrainz has already generated for your username will appear.
-If a playlist appears without tracks right after setup, give the plugin a moment to load them.
+## Library playlists and automations
+
+When the provider loads, it automatically adds four read-only entries under **Library → Playlists**:
+
+| Library playlist | What it plays |
+| --- | --- |
+| **Weekly Jams** | The newest loaded Weekly Jams edition |
+| **Last Week's Jams** | The second-newest loaded Weekly Jams edition |
+| **Weekly Exploration** | The newest loaded Weekly Exploration edition |
+| **Last Week's Exploration** | The second-newest loaded Weekly Exploration edition |
+
+These are references, not copies. Each keeps the same Music Assistant library ID as its tracks
+change from week to week. **Use the `library://playlist/<id>` URI in automations**, not the URI
+of an individual edition from Browse. A reference stays empty until its edition has loaded;
+if only one edition of a type is available, the last-week reference stays empty.
+
+Individual editions remain under **Browse → ListenBrainz Playlists** and follow **Keep old playlists**.
+The plugin does not create or edit anything on ListenBrainz.
 
 ## Development
 
