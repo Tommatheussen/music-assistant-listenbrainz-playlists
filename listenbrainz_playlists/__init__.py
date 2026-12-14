@@ -71,7 +71,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         await self.playlists.initialize()
 
     async def loaded_in_mass(self) -> None:
-        """Register managed refreshes after the cached snapshot is available."""
+        """Register managed refreshes and publish library playlist references."""
         task_id = f"refresh_listenbrainz_playlists_{self.instance_id}"
         self.logger.debug("Registering playlist refresh task %s (every 6 hours)", task_id)
         self.mass.tasks.register_scheduled_task(
@@ -81,6 +81,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
             schedule=TaskSchedule.hourly(every=6),
             initial_delay=10,
         )
+        await self.playlists.ensure_library_references()
 
     @override
     async def unload(self, is_removed: bool = False) -> None:

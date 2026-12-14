@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from time import time
 from typing import TYPE_CHECKING
 
@@ -12,7 +12,7 @@ from mashumaro import DataClassDictMixin
 from mashumaro.exceptions import MissingField
 from music_assistant_models.enums import ExternalID
 from music_assistant_models.errors import InvalidDataError, MediaNotFoundError, MusicAssistantError
-from music_assistant_models.media_items import Artist
+from music_assistant_models.media_items import Artist, Playlist, ProviderMapping
 
 from .api_models import ListenBrainzPlaylist
 from .parsers import parse_playlist, parse_track
@@ -20,13 +20,28 @@ from .parsers import parse_playlist, parse_track
 if TYPE_CHECKING:
     from logging import Logger
 
-    from music_assistant_models.media_items import Playlist, Track
+    from music_assistant_models.media_items import Track
 
     from . import ListenBrainzPlaylistsProvider
 
 CACHE_KEY = "weekly_playlist_metadata"
 CACHE_RETENTION = 30 * 24 * 3600
-WEEKLY_PATCHES = {"weekly-jams", "weekly-exploration"}
+WEEKLY_REFERENCES = {
+    "latest-weekly-jams": ("weekly-jams", "Weekly Jams", 0),
+    "latest-weekly-exploration": ("weekly-exploration", "Weekly Exploration", 0),
+    "previous-weekly-jams": ("weekly-jams", "Last Week's Jams", 1),
+    "previous-weekly-exploration": ("weekly-exploration", "Last Week's Exploration", 1),
+}
+WEEKLY_PATCHES = {patch for patch, _, _ in WEEKLY_REFERENCES.values()}
+
+
+def _playlist_creation_date(playlist: ManagedPlaylist) -> datetime:
+    """Return a sortable source creation date, putting unknown dates last."""
+    try:
+        date = datetime.fromisoformat(playlist.source.date or "")
+    except ValueError:
+        return datetime.min.replace(tzinfo=UTC)
+    return date if date.tzinfo is not None else date.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -241,8 +256,55 @@ class PlaylistManager:
             return []
         return [playlist.media_item for playlist in self._playlists.values()]
 
+    async def ensure_library_references(self) -> None:
+        """Ensure the stable playlist references are listed in the library."""
+        library = self.provider.mass.music.playlists
+        for item_id in WEEKLY_REFERENCES:
+            existing = await library.get_library_item_by_prov_id(item_id, self.provider.instance_id)
+            if existing is None:
+                await library.add_item_to_library(self._reference_playlist(item_id))
+
+    def _reference_playlist(self, item_id: str) -> Playlist:
+        """Return metadata for a stable weekly playlist reference."""
+        _, name, _ = WEEKLY_REFERENCES[item_id]
+        return Playlist(
+            item_id=item_id,
+            provider=self.provider.instance_id,
+            name=name,
+            is_editable=False,
+            provider_mappings={
+                ProviderMapping(
+                    item_id=item_id,
+                    provider_domain=self.provider.domain,
+                    provider_instance=self.provider.instance_id,
+                    in_library=True,
+                )
+            },
+        )
+
+    def _track_source(self, playlist_id: str) -> ManagedPlaylist | None:
+        """Resolve a weekly reference or look up a concrete playlist."""
+        if reference := WEEKLY_REFERENCES.get(playlist_id):
+            source_patch, _, index = reference
+            candidates = sorted(
+                (
+                    playlist
+                    for playlist in self._playlists.values()
+                    if playlist.source.source_patch == source_patch
+                    and playlist.source.tracks is not None
+                ),
+                key=_playlist_creation_date,
+                reverse=True,
+            )
+            return candidates[index] if len(candidates) > index else None
+        if playlist := self._playlists.get(playlist_id):
+            return playlist
+        raise MediaNotFoundError(f"Playlist {playlist_id} not found")
+
     async def get_playlist(self, playlist_id: str) -> Playlist:
         """Return published metadata, or report a missing playlist."""
+        if playlist_id in WEEKLY_REFERENCES:
+            return self._reference_playlist(playlist_id)
         if playlist := self._playlists.get(playlist_id):
             return playlist.media_item
         raise MediaNotFoundError(f"Playlist {playlist_id} not found")
@@ -262,9 +324,8 @@ class PlaylistManager:
 
     async def get_playlist_tracks(self, playlist_id: str, page: int = 0) -> list[Track]:
         """Resolve tracks for the requesting user, retaining unresolved entries."""
-        if (playlist := self._playlists.get(playlist_id)) is None:
-            raise MediaNotFoundError(f"Playlist {playlist_id} not found")
-        if page != 0:
+        playlist = self._track_source(playlist_id)
+        if playlist is None or page != 0:
             return []
 
         self.logger.debug(
