@@ -263,15 +263,6 @@ class PlaylistManager:
             existing = await library.get_library_item_by_prov_id(item_id, self.provider.instance_id)
             if existing is None:
                 await library.add_item_to_library(self._reference_playlist(item_id))
-            elif any(
-                mapping.provider_instance == self.provider.instance_id
-                and mapping.item_id == item_id
-                and not mapping.in_library
-                for mapping in existing.provider_mappings
-            ):
-                await library.update_provider_mapping(
-                    existing.item_id, self.provider.instance_id, item_id, in_library=True
-                )
 
     def _reference_playlist(self, item_id: str) -> Playlist:
         """Return metadata for a stable weekly playlist reference."""

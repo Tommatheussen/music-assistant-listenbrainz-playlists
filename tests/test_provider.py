@@ -2,13 +2,14 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from music_assistant_models.config_entries import ProviderConfig
 from music_assistant_models.enums import ConfigEntryType, ExternalID, ProviderFeature, ProviderType
 from music_assistant_models.errors import MediaNotFoundError
-from music_assistant_models.media_items import Artist
+from music_assistant_models.media_items import Artist, Playlist, ProviderMapping, Track
 from music_assistant_models.provider import ProviderManifest
 
 from listenbrainz_playlists import ListenBrainzPlaylistsProvider, setup
@@ -17,9 +18,11 @@ from listenbrainz_playlists.api_models import (
     ListenBrainzPlaylist,
     ListenBrainzTrack,
 )
-from listenbrainz_playlists.playlist import ListenBrainzPlaylistCollection
+from listenbrainz_playlists.playlist import ListenBrainzPlaylistCollection, PlaylistManager
 from music_assistant.constants import CONF_USERNAME
+from music_assistant.controllers.music.controller import MusicController
 from music_assistant.controllers.music.media.artists import ArtistsController
+from music_assistant.controllers.player_queues.media_resolver import MediaResolver
 from music_assistant.controllers.tasks.helpers import get_task_schedule_delay
 from tests import DOMAIN, REPOSITORY
 
@@ -48,6 +51,8 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     mass.cache.get = AsyncMock(return_value=None)
     mass.cache.set = AsyncMock()
     mass.music.tracks.get_item_by_external_id = AsyncMock(return_value=None)
+    mass.music.playlists.get_library_item_by_prov_id = AsyncMock(return_value=None)
+    mass.music.playlists.add_item_to_library = AsyncMock()
     manifest = ProviderManifest(
         type=ProviderType.PLUGIN,
         domain=DOMAIN,
@@ -88,6 +93,116 @@ async def test_keep_old_playlists_option(*, keep_old: bool | None) -> None:
         [source.playlist_id] if keep_old is True else []
     )
     client.get_playlist.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("source_patch", "latest_name", "previous_name"),
+    [
+        ("weekly-jams", "Weekly Jams", "Last Week's Jams"),
+        ("weekly-exploration", "Weekly Exploration", "Last Week's Exploration"),
+    ],
+)
+async def test_weekly_library_playlists_follow_new_sources(  # noqa: PLR0915
+    tmp_path: Path, source_patch: str, latest_name: str, previous_name: str
+) -> None:
+    """Both library URIs stay stable as current and previous tracks rotate."""
+    provider, mass = await create_provider()
+    mass.storage_path = str(tmp_path)
+    mass.config.get_raw_core_config_value.return_value = "GLOBAL"
+    mass.cache.handle_refresh.side_effect = lambda _: AsyncMock()
+    mass.streams.audio_analysis.get_tracks_audio_metadata = AsyncMock(return_value=[None])
+    mass.get_provider.return_value = provider
+    provider.available = True
+    lookup = mass.music.tracks.get_item_by_external_id
+    resolver = MediaResolver(MagicMock(mass=mass))
+    music = mass.music = MusicController(mass)
+    first = replace(source_playlist(), date="2026-01-05T00:00:00+00:00", source_patch=source_patch)
+    second = replace(
+        first, playlist_id="00000000-0000-4000-8000-000000000002", date="2026-01-12T00:00:00+00:00"
+    )
+    older = replace(
+        first, playlist_id="00000000-0000-4000-8000-000000000003", date="2025-12-29T00:00:00+00:00"
+    )
+    recordings = {
+        source.playlist_id: ListenBrainzTrack(
+            recording_mbid=source.playlist_id,
+            title="Synthetic recording",
+            creator=None,
+            album=None,
+            duration_ms=None,
+            artists=(),
+        )
+        for source in (older, first, second)
+    }
+    details = {
+        source.playlist_id: replace(
+            source, expires_at="2099-01-01T00:00:00+00:00", tracks=(recordings[source.playlist_id],)
+        )
+        for source in (older, first, second)
+    }
+    client = MagicMock()
+    client.get_createdfor_playlists = AsyncMock(return_value=[older, first])
+    client.get_playlist = AsyncMock(side_effect=lambda item_id, **_: details[item_id])
+    lookup.side_effect = lambda mbid, _: Track(
+        item_id=mbid,
+        provider="synthetic-music",
+        name="Synthetic matched track",
+        external_ids={(ExternalID.MB_RECORDING, mbid)},
+        provider_mappings={
+            ProviderMapping(
+                item_id=mbid,
+                provider_domain="synthetic-music",
+                provider_instance="synthetic-music",
+            )
+        },
+    )
+
+    try:
+        await music._setup_database()  # noqa: SLF001 - exercise library storage without a server
+        with (
+            patch.object(music.tracks, "get_item_by_external_id", lookup),
+            patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client),
+        ):
+            await provider.handle_async_init()
+            await provider.loaded_in_mass()
+            await provider.playlists.refresh()
+            library = music.playlists
+
+            async def assert_reference(slot: str, expected: ListenBrainzPlaylist) -> str:
+                reference = await library.get_library_item_by_prov_id(
+                    f"{slot}-{source_patch}", provider.instance_id
+                )
+                assert reference is not None
+                assert reference.uri is not None
+                assert not reference.is_editable
+                assert reference.name == (latest_name if slot == "latest" else previous_name)
+                assert reference.uri in {item.uri for item in await library.library_items()}
+                item = await music.get_item_by_uri(reference.uri)
+                assert isinstance(item, Playlist)
+                (mapping,) = item.provider_mappings
+                assert mapping.item_id == f"{slot}-{source_patch}"
+                assert mapping.url is None
+                (track,) = await resolver.get_playlist_tracks(item, start_item=None)
+                assert isinstance(track, Track)
+                assert track.mbid == recordings[expected.playlist_id].recording_mbid
+                return reference.uri
+
+            latest_uri = await assert_reference("latest", first)
+            previous_uri = await assert_reference("previous", older)
+            assert latest_uri != previous_uri
+            initial_uris = {item.uri for item in await library.library_items()}
+            client.get_createdfor_playlists.return_value = [first, second]
+            await provider.playlists.refresh()
+            assert await assert_reference("latest", second) == latest_uri
+            mass.cache.get.return_value = mass.cache.set.call_args.args[1]
+            await provider.unload()
+            await provider.handle_async_init()
+            await provider.loaded_in_mass()
+            assert await assert_reference("latest", second) == latest_uri
+            assert await assert_reference("previous", first) == previous_uri
+            assert {item.uri for item in await library.library_items()} == initial_uris
+    finally:
+        await music.database.close()
 
 
 @pytest.mark.parametrize("cached", [False, True])
@@ -151,7 +266,7 @@ async def test_weekly_playlist_metadata(*, cached: bool) -> None:
         client.get_createdfor_playlists.assert_not_awaited()
         mass.cache.set.assert_not_awaited()
     client.get_playlist.assert_not_awaited()
-    assert mass.music.mock_calls == []
+    assert mass.music.tracks.mock_calls == []
     await provider.unload()
     mass.tasks.unregister_scheduled_task.assert_called_once_with(
         task_id, clear_persisted_state=False
@@ -228,7 +343,7 @@ async def test_playlist_track_delegation() -> None:
 async def test_scheduler_startup_delay(hours_since_run: int | None) -> None:
     """Never-run and overdue tasks start promptly; a future persisted run is respected."""
     provider, mass = await create_provider()
-    provider.playlists = MagicMock()
+    provider.playlists = MagicMock(spec=PlaylistManager)
     await provider.loaded_in_mass()
     registration = mass.tasks.register_scheduled_task.call_args.kwargs
     now = datetime(2026, 1, 1, tzinfo=UTC)
