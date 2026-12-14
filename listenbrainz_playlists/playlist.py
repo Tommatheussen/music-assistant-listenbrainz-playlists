@@ -155,11 +155,7 @@ class PlaylistManager:
     async def _discover_playlists(self) -> set[str]:
         """Reconcile discovery and return the supported IDs currently listed."""
         sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
-        listed_playlists = {
-            source.playlist_id: source
-            for source in sources
-            if source.source_patch in WEEKLY_PATCHES
-        }
+        listed_playlists = self._filter_playlists(sources)
         new_sources = {
             playlist_id: source
             for playlist_id, source in listed_playlists.items()
@@ -196,6 +192,16 @@ class PlaylistManager:
             "Discovered %s weekly playlists and removed %s", len(new_sources), len(removed_ids)
         )
         return set(listed_playlists)
+
+    def _filter_playlists(
+        self, sources: list[ListenBrainzPlaylist]
+    ) -> dict[str, ListenBrainzPlaylist]:
+        """Return matching playlists keyed by ID."""
+        return {
+            source.playlist_id: source
+            for source in sources
+            if source.source_patch in WEEKLY_PATCHES
+        }
 
     async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
         """Persist and publish one replacement, leaving every other playlist untouched."""
