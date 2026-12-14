@@ -57,11 +57,14 @@ class ManagedPlaylist:
 
 
 class PlaylistManager:
-    """Discover weekly playlists and retain previously loaded playlists."""
+    """Discover weekly playlists and apply the configured retention policy."""
 
-    def __init__(self, provider: ListenBrainzPlaylistsProvider) -> None:
+    def __init__(
+        self, provider: ListenBrainzPlaylistsProvider, *, keep_old_playlists: bool = True
+    ) -> None:
         """Initialize an empty collection for the owning provider."""
         self.provider = provider
+        self._keep_old_playlists = keep_old_playlists
         self._playlists: dict[str, ManagedPlaylist] = {}
         self._source_playlists: ListenBrainzPlaylistCollection | None = None
 
@@ -150,7 +153,7 @@ class PlaylistManager:
         )
 
     async def _discover_playlists(self) -> set[str]:
-        """Add newly listed playlists and return the supported IDs currently listed."""
+        """Reconcile discovery and return the supported IDs currently listed."""
         sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
         listed_playlists = {
             source.playlist_id: source
@@ -168,23 +171,30 @@ class PlaylistManager:
             len(listed_playlists),
             len(new_sources),
         )
-        if self._source_playlists is None:
-            source_playlists = tuple(listed_playlists.values())
-        elif new_sources:
-            merged = {source.playlist_id: source for source in self._source_playlists.sources}
-            merged.update(new_sources)
-            source_playlists = tuple(merged.values())
-        else:
+        removed_ids = (
+            set() if self._keep_old_playlists else self._playlists.keys() - listed_playlists
+        )
+        if self._source_playlists is not None and not new_sources and not removed_ids:
             return set(listed_playlists)
 
-        snapshot = ListenBrainzPlaylistCollection(sources=source_playlists)
-        new_playlists = {
-            playlist_id: self._build_playlist(source) for playlist_id, source in new_sources.items()
+        playlists = {
+            playlist_id: playlist
+            for playlist_id, playlist in self._playlists.items()
+            if playlist_id not in removed_ids
         }
+        playlists.update(
+            (playlist_id, self._build_playlist(source))
+            for playlist_id, source in new_sources.items()
+        )
+        snapshot = ListenBrainzPlaylistCollection(
+            sources=tuple(playlist.source for playlist in playlists.values())
+        )
         await self._store_source_playlist_snapshot(snapshot)
-        self._playlists.update(new_playlists)
+        self._playlists = playlists
         self._source_playlists = snapshot
-        self.logger.debug("Discovered %s weekly playlists", len(new_playlists))
+        self.logger.debug(
+            "Discovered %s weekly playlists and removed %s", len(new_sources), len(removed_ids)
+        )
         return set(listed_playlists)
 
     async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:

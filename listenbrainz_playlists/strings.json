@@ -1,5 +1,9 @@
 {
   "config_entries": {
+    "keep_old_playlists": {
+      "label": "Keep old playlists",
+      "description": "Keep cached playlists that ListenBrainz no longer lists. Turn this off to remove them from Music Assistant on the next successful refresh."
+    },
     "username": {
       "label": "ListenBrainz username",
       "description": "Your ListenBrainz username (the same as your MusicBrainz username). No password or API token is required."

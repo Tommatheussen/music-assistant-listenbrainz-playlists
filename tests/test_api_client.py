@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from aiohttp import ClientResponseError
-from music_assistant_models.errors import RetriesExhausted
+from music_assistant_models.errors import InvalidDataError, RetriesExhausted
 
 from listenbrainz_playlists.api_client import ListenBrainzPlaylistsClient
 from listenbrainz_playlists.api_models import ListenBrainzPlaylist
@@ -98,9 +98,9 @@ async def test_get_playlist_metadata_only() -> None:
     assert result.tracks is None
 
 
-@pytest.mark.parametrize("count", [1, 25, 0])
+@pytest.mark.parametrize("count", [1, 25])
 async def test_createdfor_pagination(count: int) -> None:
-    """Follow response offsets/counts, unwrap entries, and stop on a zero count."""
+    """Follow response offsets and allow a page size greater than the total."""
     client = ListenBrainzPlaylistsClient(MagicMock())
     first = {
         "identifier": "https://listenbrainz.org/playlist/00000000-0000-4000-8000-000000000001",
@@ -113,7 +113,12 @@ async def test_createdfor_pagination(count: int) -> None:
         "track": [],
     }
     pages = [
-        {"playlists": [{"playlist": first}], "count": count, "offset": 0, "playlist_count": 2},
+        {
+            "playlists": [{"playlist": first}],
+            "count": count,
+            "offset": 0,
+            "playlist_count": 2 if count == 1 else 1,
+        },
         {"playlists": [{"playlist": second}], "count": 1, "offset": 1, "playlist_count": 2},
     ]
     with (
@@ -131,6 +136,17 @@ async def test_createdfor_pagination(count: int) -> None:
     assert all(isinstance(playlist, ListenBrainzPlaylist) for playlist in playlists)
     assert all(playlist.tracks is None for playlist in playlists)
     assert debug.call_count == len(expected_calls)
+
+
+@pytest.mark.parametrize("page_size", [0, 25])
+async def test_incomplete_createdfor_listing(page_size: int) -> None:
+    """Reject truncated listings rather than letting callers treat omissions as deletions."""
+    mass = MagicMock()
+    mass.http_session.get.return_value = response_context(
+        {"playlists": [], "count": page_size, "offset": 0, "playlist_count": 2}
+    )
+    with pytest.raises(InvalidDataError):
+        await ListenBrainzPlaylistsClient(mass).get_createdfor_playlists("synthetic-user")
 
 
 async def test_playlist_http_error() -> None:

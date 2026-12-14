@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote
 
-from music_assistant_models.errors import RateLimited
+from music_assistant_models.errors import InvalidDataError, RateLimited
 
 from music_assistant.constants import MASS_USER_AGENT
 from music_assistant.helpers.json import json_loads
@@ -34,6 +34,14 @@ class ListenBrainzPlaylistsClient(ListenBrainzClient):
         while True:
             path = f"{endpoint}?offset={offset}" if offset else endpoint
             page = ListenBrainzPlaylistPage.from_dict(await self._get_data(path))
+            remaining = page.playlist_count - offset
+            if (
+                page.offset != offset
+                or remaining < 0
+                or (remaining > 0 and page.count == 0)
+                or len(page.playlists) != min(page.count, remaining)
+            ):
+                raise InvalidDataError("Incomplete ListenBrainz playlist listing")
             playlists.extend(page.playlists)
             self.logger.debug(
                 "Fetched %s playlists at offset %s (%s/%s collected)",
@@ -43,7 +51,9 @@ class ListenBrainzPlaylistsClient(ListenBrainzClient):
                 page.playlist_count,
             )
             next_offset = page.offset + page.count
-            if page.count == 0 or next_offset >= page.playlist_count or next_offset <= offset:
+            if next_offset >= page.playlist_count:
+                if len({playlist.playlist_id for playlist in playlists}) != page.playlist_count:
+                    raise InvalidDataError("Inconsistent ListenBrainz playlist listing")
                 return playlists
             offset = next_offset
 

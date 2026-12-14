@@ -1,5 +1,9 @@
 {
   "config_entries": {
+    "keep_old_playlists": {
+      "label": "Oude afspeellijsten bewaren",
+      "description": "Bewaar afspeellijsten die ListenBrainz niet meer toont. Schakel dit uit om ze bij de volgende geslaagde verversing uit Music Assistant te verwijderen."
+    },
     "username": {
       "label": "ListenBrainz-gebruikersnaam",
       "description": "Je ListenBrainz-gebruikersnaam (dezelfde als je MusicBrainz-gebruikersnaam). Een wachtwoord of API-token is niet nodig."

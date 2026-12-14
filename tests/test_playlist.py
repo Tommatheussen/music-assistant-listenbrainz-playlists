@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 import pytest
 from music_assistant_models.config_entries import CoreConfig
 from music_assistant_models.enums import ExternalID
-from music_assistant_models.errors import InvalidDataError
+from music_assistant_models.errors import InvalidDataError, MediaNotFoundError
 from music_assistant_models.media_items import ProviderMapping, Track
 
 from listenbrainz_playlists import ListenBrainzPlaylistsProvider
@@ -297,11 +297,45 @@ async def test_refresh_discovers_new_playlists_and_keeps_unlisted_playlists(
     ]
 
 
+@pytest.mark.parametrize("empty_listing", [False, True])
+async def test_remove_unlisted_playlists(
+    manager: tuple[PlaylistManager, MagicMock], *, empty_listing: bool
+) -> None:
+    """Prune omitted IDs from Browse and cache, even when discovery adds nothing."""
+    _, provider = manager
+    playlists = PlaylistManager(provider, keep_old_playlists=False)
+    fresh = replace(source_playlist(), tracks=())
+    older_listed = replace(fresh, playlist_id="00000000-0000-4000-8000-000000000003")
+    unlisted = replace(
+        fresh,
+        playlist_id="00000000-0000-4000-8000-000000000004",
+        expires_at="1970-01-01T00:00:00+00:00",
+        tracks=(source_recording(),),
+    )
+    listed = () if empty_listing else (fresh, older_listed)
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(unlisted, fresh, older_listed)
+    ).to_dict()
+    provider.api.get_createdfor_playlists.return_value = list(listed)
+    await playlists.initialize()
+    await playlists.refresh()
+
+    assert [item.item_id for item in await playlists.browse("synthetic-instance://")] == [
+        source.playlist_id for source in listed
+    ]
+    with pytest.raises(MediaNotFoundError):
+        await playlists.get_playlist(unlisted.playlist_id)
+    provider.api.get_playlist.assert_not_awaited()
+    saved = ListenBrainzPlaylistCollection.from_dict(provider.mass.cache.set.call_args.args[1])
+    assert saved.sources == listed
+
+
 async def test_listing_failure_keeps_cached_playlists(
     manager: tuple[PlaylistManager, MagicMock],
 ) -> None:
     """A failed listing does not change published playlists or attempt detail requests."""
-    playlists, provider = manager
+    _, provider = manager
+    playlists = PlaylistManager(provider, keep_old_playlists=False)
     provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
         sources=(source_playlist(),)
     ).to_dict()
