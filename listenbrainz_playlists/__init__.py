@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, override
 
 from music_assistant_models.background_task import TaskSchedule
-from music_assistant_models.enums import ProviderFeature
+from music_assistant_models.config_entries import ConfigEntry
+from music_assistant_models.enums import ConfigEntryType, ProviderFeature
 from music_assistant_models.errors import SetupFailedError
 
 from music_assistant.constants import CONF_USERNAME
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
     from music_assistant.models import ProviderInstanceType
 
 SUPPORTED_FEATURES = {ProviderFeature.BROWSE}
+CONF_KEEP_OLD_PLAYLISTS = "keep_old_playlists"
 
 
 async def setup(
@@ -39,6 +41,17 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     api: ListenBrainzPlaylistsClient
     playlists: PlaylistManager
 
+    @override
+    async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
+        """Return the playlist retention option."""
+        return (
+            ConfigEntry(
+                key=CONF_KEEP_OLD_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=False,
+            ),
+        )
+
     async def handle_async_init(self) -> None:
         """Restore cached metadata, fetching only for a cold start."""
         self.logger.debug("Initializing ListenBrainz playlists")
@@ -51,7 +64,10 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         self.api = ListenBrainzPlaylistsClient(self.mass)
         self.api.logger = self.logger
 
-        self.playlists = PlaylistManager(self)
+        self.playlists = PlaylistManager(
+            self,
+            keep_old_playlists=self.get_config_value(CONF_KEEP_OLD_PLAYLISTS, default=False),
+        )
         await self.playlists.initialize()
 
     async def loaded_in_mass(self) -> None:

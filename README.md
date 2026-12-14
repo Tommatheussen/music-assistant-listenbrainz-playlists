@@ -19,11 +19,14 @@ the playlists, not the audio. Tracks that Music Assistant can't match to your li
 sources stay visible but may be unavailable to play. The first time you open or play a playlist,
 it may take a while for Music Assistant to find matches.
 
-The plugin checks for new weekly playlists every six hours and keeps cached playlists even if
-ListenBrainz stops listing them. It doesn't generate playlists, edit them on
-ListenBrainz, or add them to your Music Assistant library. Only playlists ListenBrainz has already
-generated for your username will appear. If a playlist appears without tracks right after setup,
-give the plugin a moment to load them.
+The plugin checks for new weekly playlists every six hours. **Keep old playlists** is off by
+default, so playlists that ListenBrainz no longer lists are removed from Browse and the cache on
+the next successful check. Turn it on to keep those cached playlists without refreshing their
+tracks. All supported playlists still listed by ListenBrainz remain visible.
+
+The plugin doesn't generate playlists, edit them on ListenBrainz, or add them to your Music
+Assistant library. Only playlists ListenBrainz has already generated for your username will appear.
+If a playlist appears without tracks right after setup, give the plugin a moment to load them.
 
 ## Development
 

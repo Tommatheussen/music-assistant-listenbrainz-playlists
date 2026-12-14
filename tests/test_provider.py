@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from music_assistant_models.config_entries import ProviderConfig
-from music_assistant_models.enums import ExternalID, ProviderFeature, ProviderType
+from music_assistant_models.enums import ConfigEntryType, ExternalID, ProviderFeature, ProviderType
 from music_assistant_models.errors import MediaNotFoundError
 from music_assistant_models.media_items import Artist
 from music_assistant_models.provider import ProviderManifest
@@ -61,6 +61,33 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     provider = await setup(mass, manifest, config)
     assert isinstance(provider, ListenBrainzPlaylistsProvider)
     return provider, mass
+
+
+@pytest.mark.parametrize("keep_old", [None, False, True])
+async def test_keep_old_playlists_option(*, keep_old: bool | None) -> None:
+    """Prune by default for existing instances without a saved option."""
+    provider, mass = await create_provider()
+    (entry,) = await provider.get_config_entries()
+    assert entry.key == "keep_old_playlists"
+    assert entry.type == ConfigEntryType.BOOLEAN
+    assert entry.default_value is False
+    if keep_old is not None:
+        provider.config.values[entry.key] = entry
+        mass.config.get_raw_provider_config_value.return_value = keep_old
+    source = source_playlist()
+    mass.cache.get.return_value = ListenBrainzPlaylistCollection(sources=(source,)).to_dict()
+    client = MagicMock()
+    client.get_createdfor_playlists = AsyncMock(return_value=[])
+    client.get_playlist = AsyncMock()
+
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
+        await provider.handle_async_init()
+        await provider.playlists.refresh()
+
+    assert [item.item_id for item in await provider.browse("synthetic-instance://")] == (
+        [source.playlist_id] if keep_old is True else []
+    )
+    client.get_playlist.assert_not_awaited()
 
 
 @pytest.mark.parametrize("cached", [False, True])
