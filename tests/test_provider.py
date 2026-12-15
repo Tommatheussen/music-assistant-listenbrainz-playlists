@@ -53,7 +53,7 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     mass.cache.set = AsyncMock()
     mass.music.tracks.get_item_by_external_id = AsyncMock(return_value=None)
     mass.get_provider.return_value = None
-    mass.music.playlists.get_library_item_by_prov_id = AsyncMock(return_value=None)
+    mass.music.playlists.get_library_items_by_prov_id = AsyncMock(return_value=[])
     mass.music.playlists.add_item_to_library = AsyncMock()
     manifest = await ProviderManifest.parse(str(REPOSITORY / DOMAIN / "manifest.json"))
     config = ProviderConfig(
@@ -62,6 +62,74 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     provider = await setup(mass, manifest, config)
     assert isinstance(provider, ListenBrainzPlaylistsProvider)
     return provider, mass
+
+
+async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Path) -> None:
+    """Two accounts can use the same slot IDs without merging their library playlists."""
+    first, mass = await create_provider()
+    first.config.instance_id = f"{DOMAIN}--synthetic-one"
+    second_config = replace(first.config, instance_id=f"{DOMAIN}--synthetic-two")
+    second = await setup(mass, first.manifest, second_config)
+    assert isinstance(second, ListenBrainzPlaylistsProvider)
+    providers = {provider.instance_id: provider for provider in (first, second)}
+    settings = {
+        f"providers/{first.instance_id}/setup_data": {CONF_USERNAME: "synthetic-user"},
+        f"providers/{second.instance_id}/setup_data": {CONF_USERNAME: "synthetic-other-user"},
+    }
+    mass.config.get.side_effect = settings.get
+    mass.storage_path = str(tmp_path)
+    mass.config.get_raw_core_config_value.return_value = "GLOBAL"
+    mass.get_provider.side_effect = lambda instance_id, **_: providers.get(instance_id)
+    mass.cache.handle_refresh.side_effect = lambda _: AsyncMock()
+    mass.streams.audio_analysis.get_tracks_audio_metadata = AsyncMock(return_value=[None])
+    music = mass.music = MusicController(mass)
+    slot = "latest-weekly-jams"
+    references: dict[str, str] = {}
+    recordings: dict[str, str] = {}
+    try:
+        await music._setup_database()  # noqa: SLF001 - exercise library storage without a server
+        for index, provider in enumerate(providers.values(), 1):
+            provider.available = True
+            recording_id = f"00000000-0000-4000-8000-{index:012d}"
+            recording = ListenBrainzTrack(
+                recording_mbid=recording_id,
+                title="Synthetic recording",
+                creator=None,
+                album=None,
+                duration_ms=None,
+                artists=(),
+            )
+            source = replace(source_playlist(), playlist_id=recording_id, tracks=(recording,))
+            mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+                sources=(source,)
+            ).to_dict()
+            await provider.handle_async_init()
+            await provider.loaded_in_mass()
+            (reference,) = await music.playlists.get_library_items_by_prov_id(
+                provider_instance=provider.instance_id, provider_item_id=slot
+            )
+            references[provider.instance_id] = reference.item_id
+            recordings[provider.instance_id] = recording_id
+
+        assert references[first.instance_id] != references[second.instance_id]
+        for provider in providers.values():
+            await provider.loaded_in_mass()
+            (reference,) = await music.playlists.get_library_items_by_prov_id(
+                provider_instance=provider.instance_id, provider_item_id=slot
+            )
+            assert reference.item_id == references[provider.instance_id]
+            (mapping,) = reference.provider_mappings
+            assert mapping.provider_instance == provider.instance_id
+            with patch.object(
+                music.tracks, "get_item_by_external_id", AsyncMock(return_value=None)
+            ):
+                (track,) = [
+                    item async for item in music.playlists.iter_tracks(reference.item_id, "library")
+                ]
+            assert isinstance(track, Track)
+            assert track.mbid == recordings[provider.instance_id]
+    finally:
+        await music.database.close()
 
 
 @pytest.mark.parametrize("keep_old", [None, False, True])
@@ -362,11 +430,12 @@ async def test_scheduler_startup_delay(hours_since_run: int | None) -> None:
 
 
 async def test_setup_loads_read_only_music_provider() -> None:
-    """Register a playlist-only music source without adding capabilities or instances."""
+    """Register a playlist-only music source that can be configured more than once."""
     provider, _ = await create_provider()
     assert provider.type == ProviderType.MUSIC
     assert isinstance(provider, MusicProvider)
     assert provider.manifest.provides == {"playlist"}
-    assert not provider.manifest.multi_instance
+    assert provider.manifest.multi_instance
+    assert not provider.manifest.self_service
     assert not provider.is_streaming_provider
     assert provider.supported_features == {ProviderFeature.BROWSE}
