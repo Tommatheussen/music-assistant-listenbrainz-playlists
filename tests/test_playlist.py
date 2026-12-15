@@ -9,13 +9,17 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from music_assistant_models.config_entries import CoreConfig, ProviderConfig
-from music_assistant_models.enums import ExternalID, ProviderType
+from music_assistant_models.enums import ExternalID, ImageType, ProviderType
 from music_assistant_models.errors import InvalidDataError, MediaNotFoundError
-from music_assistant_models.media_items import ProviderMapping, Track
+from music_assistant_models.media_items import MediaItemImage, ProviderMapping, Track
 from music_assistant_models.provider import ProviderManifest
 
 from listenbrainz_playlists import ListenBrainzPlaylistsProvider
-from listenbrainz_playlists.api_models import ListenBrainzPlaylist, ListenBrainzTrack
+from listenbrainz_playlists.api_models import (
+    TRACK_EXTENSION,
+    ListenBrainzPlaylist,
+    ListenBrainzTrack,
+)
 from listenbrainz_playlists.playlist import (
     CACHE_KEY,
     CACHE_RETENTION,
@@ -203,6 +207,115 @@ async def test_musicbrainz_warmup_failure_keeps_published_tracks(
     assert [track.mbid for track in tracks] == [first.recording_mbid, second.recording_mbid]
     saved = ListenBrainzPlaylistCollection.from_dict(provider.mass.cache.set.call_args.args[1])
     assert saved.sources == (source,)
+
+
+@pytest.mark.parametrize("legacy_snapshot", [False, True])
+async def test_playlist_cover_art_survives_cache_restore(
+    manager: tuple[PlaylistManager, MagicMock], *, legacy_snapshot: bool
+) -> None:
+    """Use the source's release artwork for an unmatched row after reloading the cache."""
+    playlists, provider = manager
+    recording_id = source_recording().recording_mbid
+    release_id = "00000000-0000-4000-8000-000000000005"
+    recording = ListenBrainzTrack.from_jspf(
+        {
+            "identifier": [f"https://musicbrainz.org/recording/{recording_id}"],
+            "title": "Synthetic source track",
+            "album": "Synthetic source album",
+            "duration": 123456,
+            "extension": {
+                TRACK_EXTENSION: {
+                    "additional_metadata": {
+                        "artists": [
+                            {
+                                "artist_mbid": "00000000-0000-4000-8000-000000000003",
+                                "artist_credit_name": "Synthetic source artist",
+                            }
+                        ],
+                        "caa_release_mbid": release_id,
+                        "caa_id": 98765,
+                    }
+                }
+            },
+        }
+    )
+    source = replace(source_playlist(), tracks=(recording,))
+    provider.api.get_playlist.return_value = source
+    lookup = provider.mass.music.tracks.get_item_by_external_id
+    await playlists.initialize()
+    await playlists.refresh()
+    lookup.assert_not_awaited()
+
+    snapshot = provider.mass.cache.set.call_args.args[1]
+    if legacy_snapshot:
+        del snapshot["sources"][0]["tracks"][0]["cover_url"]
+    provider.mass.cache.get.return_value = snapshot
+    await playlists.initialize()
+    lookup.assert_not_awaited()
+    (track,) = await playlists.get_playlist_tracks(source.playlist_id)
+    assert track.mbid == recording_id
+    assert track.name == "Synthetic source track"
+    assert track.artist_str == "Synthetic source artist"
+    assert track.album is not None
+    assert track.album.name == "Synthetic source album"
+    assert track.duration == 123
+    assert not track.provider_mappings
+    if legacy_snapshot:
+        assert track.image is None
+        return
+    assert track.image is not None
+    assert track.image.path == f"https://coverartarchive.org/release/{release_id}/98765-500.jpg"
+    assert track.image.type == ImageType.THUMB
+    assert track.image.provider == "coverartarchive"
+    assert track.image.remotely_accessible
+
+
+@pytest.mark.parametrize("has_native_cover", [False, True])
+async def test_playlist_uses_source_art_only_for_unmatched_track(
+    manager: tuple[PlaylistManager, MagicMock], *, has_native_cover: bool
+) -> None:
+    """Use native metadata for a match and retain source artwork when no match is found."""
+    playlists, provider = manager
+    recording = replace(
+        source_recording(),
+        cover_url="https://coverartarchive.org/release/00000000-0000-4000-8000-000000000005/98765-500.jpg",
+    )
+    source = replace(source_playlist(), tracks=(recording,))
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(source,)
+    ).to_dict()
+    matched = Track(
+        item_id="synthetic-native-track",
+        provider="synthetic-music-provider",
+        name="Synthetic playable recording",
+        duration=150,
+        provider_mappings={
+            ProviderMapping(
+                item_id="synthetic-native-track",
+                provider_domain="synthetic-music",
+                provider_instance="synthetic-music-provider",
+            )
+        },
+    )
+    if has_native_cover:
+        matched.metadata.add_image(
+            MediaItemImage(
+                type=ImageType.THUMB,
+                path="synthetic-provider-cover",
+                provider="synthetic-music-provider",
+            )
+        )
+    original = matched.to_dict()
+    provider.mass.music.tracks.get_item_by_external_id.side_effect = [matched, None]
+    await playlists.initialize()
+
+    (hit,) = await playlists.get_playlist_tracks(source.playlist_id)
+    assert hit.to_dict() == replace(matched, position=1).to_dict()
+    assert matched.to_dict() == original
+    (miss,) = await playlists.get_playlist_tracks(source.playlist_id)
+    assert miss.provider == "external"
+    assert miss.image is not None
+    assert miss.image.path == recording.cover_url
 
 
 async def test_list_tracks_resolves_recordings(manager: tuple[PlaylistManager, MagicMock]) -> None:

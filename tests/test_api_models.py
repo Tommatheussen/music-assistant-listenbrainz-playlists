@@ -4,11 +4,16 @@ from typing import Any
 
 import pytest
 
-from listenbrainz_playlists.api_models import ListenBrainzPlaylist, ListenBrainzPlaylistPage
+from listenbrainz_playlists.api_models import (
+    ListenBrainzPlaylist,
+    ListenBrainzPlaylistPage,
+    ListenBrainzTrack,
+)
 
 PLAYLIST_ID = "00000000-0000-4000-8000-000000000001"
 RECORDING_ID = "00000000-0000-4000-8000-000000000002"
 ARTIST_ID = "00000000-0000-4000-8000-000000000003"
+RELEASE_ID = "00000000-0000-4000-8000-000000000004"
 PLAYLIST_EXTENSION = "https://musicbrainz.org/doc/jspf#playlist"
 TRACK_EXTENSION = "https://musicbrainz.org/doc/jspf#track"
 
@@ -108,6 +113,26 @@ def test_listing_tracks_are_not_fetched() -> None:
     raw = {"identifier": f"https://listenbrainz.org/playlist/{PLAYLIST_ID}", "track": []}
     assert ListenBrainzPlaylist.from_jspf(raw, include_tracks=False).tracks is None
     assert ListenBrainzPlaylist.from_jspf(raw).tracks == ()
+
+
+@pytest.mark.parametrize(
+    ("release_id", "image_id"),
+    [(None, 42), ("not-a-release-id", 42), (RELEASE_ID, None), (RELEASE_ID, 0), (RELEASE_ID, True)],
+)
+def test_invalid_cover_art_does_not_discard_recording(release_id: object, image_id: object) -> None:
+    """Require both a release MBID and a positive integer image ID for optional artwork."""
+    recording = ListenBrainzTrack.from_jspf(
+        {
+            "identifier": [f"https://musicbrainz.org/recording/{RECORDING_ID}"],
+            "extension": {
+                TRACK_EXTENSION: {
+                    "additional_metadata": {"caa_release_mbid": release_id, "caa_id": image_id}
+                }
+            },
+        }
+    )
+    assert recording.recording_mbid == RECORDING_ID
+    assert recording.cover_url is None
 
 
 @pytest.mark.parametrize(
