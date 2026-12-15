@@ -64,6 +64,38 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     return provider, mass
 
 
+@pytest.mark.parametrize(
+    ("multiple", "custom_name", "expected"),
+    [
+        (False, None, "ListenBrainz Playlists"),
+        (True, None, "ListenBrainz Playlists [synthetic-user]"),
+        (True, "Synthetic custom label", "Synthetic custom label"),
+    ],
+)
+async def test_instance_display_name(
+    *, multiple: bool, custom_name: str | None, expected: str
+) -> None:
+    """Use the configured username to distinguish instances without overriding custom names."""
+    provider, mass = await create_provider()
+    instance_ids = [provider.instance_id]
+    if multiple:
+        instance_ids.append("synthetic-other-instance")
+    settings = {
+        "providers": {
+            instance_id: {"domain": DOMAIN, "instance_id": instance_id}
+            for instance_id in instance_ids
+        },
+        f"providers/{provider.instance_id}/setup_data": {CONF_USERNAME: "synthetic-user"},
+    }
+    mass.config.get.side_effect = settings.get
+    mass.cache.get.return_value = ListenBrainzPlaylistCollection(sources=()).to_dict()
+    provider.config.name = custom_name
+
+    await provider.handle_async_init()
+
+    assert provider.name == expected
+
+
 async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Path) -> None:
     """Two accounts can use the same slot IDs without merging their library playlists."""
     first, mass = await create_provider()
