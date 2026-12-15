@@ -1,11 +1,11 @@
 {
-  "type": "plugin",
+  "type": "music",
   "domain": "listenbrainz_playlists",
   "stage": "alpha",
   "name": "ListenBrainz Playlists",
   "description": "Browse your ListenBrainz Weekly Jams and Weekly Exploration playlists and play matching tracks from your Music Assistant music sources.",
   "codeowners": ["@Tommatheussen"],
-  "provides": [],
+  "provides": ["playlist"],
   "requirements": [],
   "documentation": "https://github.com/Tommatheussen/music-assistant-listenbrainz-playlists#readme",
   "support_url": "https://github.com/Tommatheussen/music-assistant-listenbrainz-playlists",

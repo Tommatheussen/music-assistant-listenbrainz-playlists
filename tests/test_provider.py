@@ -24,6 +24,7 @@ from music_assistant.controllers.music.controller import MusicController
 from music_assistant.controllers.music.media.artists import ArtistsController
 from music_assistant.controllers.player_queues.media_resolver import MediaResolver
 from music_assistant.controllers.tasks.helpers import get_task_schedule_delay
+from music_assistant.models.music_provider import MusicProvider
 from tests import DOMAIN, REPOSITORY
 
 
@@ -54,15 +55,9 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     mass.get_provider.return_value = None
     mass.music.playlists.get_library_item_by_prov_id = AsyncMock(return_value=None)
     mass.music.playlists.add_item_to_library = AsyncMock()
-    manifest = ProviderManifest(
-        type=ProviderType.PLUGIN,
-        domain=DOMAIN,
-        name="Synthetic playlist provider",
-        description="Synthetic description",
-        codeowners=[],
-    )
+    manifest = await ProviderManifest.parse(str(REPOSITORY / DOMAIN / "manifest.json"))
     config = ProviderConfig(
-        values={}, type=ProviderType.PLUGIN, domain=DOMAIN, instance_id="synthetic-instance"
+        values={}, type=manifest.type, domain=DOMAIN, instance_id="synthetic-instance"
     )
     provider = await setup(mass, manifest, config)
     assert isinstance(provider, ListenBrainzPlaylistsProvider)
@@ -366,8 +361,12 @@ async def test_scheduler_startup_delay(hours_since_run: int | None) -> None:
     mass.tasks.run_task.assert_not_called()
 
 
-async def test_manifest_declares_plugin() -> None:
-    """The community loader must register this as a plugin, not as the old tone source."""
-    manifest = await ProviderManifest.parse(str(REPOSITORY / DOMAIN / "manifest.json"))
-    assert manifest.type == ProviderType.PLUGIN
-    assert manifest.provides == set()
+async def test_setup_loads_read_only_music_provider() -> None:
+    """Register a playlist-only music source without adding capabilities or instances."""
+    provider, _ = await create_provider()
+    assert provider.type == ProviderType.MUSIC
+    assert isinstance(provider, MusicProvider)
+    assert provider.manifest.provides == {"playlist"}
+    assert not provider.manifest.multi_instance
+    assert not provider.is_streaming_provider
+    assert provider.supported_features == {ProviderFeature.BROWSE}
