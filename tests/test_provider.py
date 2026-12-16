@@ -24,7 +24,7 @@ from music_assistant.controllers.music.controller import MusicController
 from music_assistant.controllers.music.media.artists import ArtistsController
 from music_assistant.controllers.player_queues.media_resolver import MediaResolver
 from music_assistant.controllers.tasks.helpers import get_task_schedule_delay
-from music_assistant.models.music_provider import MusicProvider
+from music_assistant.models.plugin import PluginProvider
 from tests import DOMAIN, REPOSITORY
 
 
@@ -53,7 +53,7 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     mass.cache.set = AsyncMock()
     mass.music.tracks.get_item_by_external_id = AsyncMock(return_value=None)
     mass.get_provider.return_value = None
-    mass.music.playlists.get_library_items_by_prov_id = AsyncMock(return_value=[])
+    mass.music.playlists.get_library_item_by_prov_id = AsyncMock(return_value=None)
     mass.music.playlists.add_item_to_library = AsyncMock()
     manifest = await ProviderManifest.parse(str(REPOSITORY / DOMAIN / "manifest.json"))
     config = ProviderConfig(
@@ -137,9 +137,10 @@ async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Pa
             ).to_dict()
             await provider.handle_async_init()
             await provider.loaded_in_mass()
-            (reference,) = await music.playlists.get_library_items_by_prov_id(
-                provider_instance=provider.instance_id, provider_item_id=slot
+            reference = await music.playlists.get_library_item_by_prov_id(
+                item_id=slot, provider_instance_id_or_domain=provider.instance_id
             )
+            assert reference is not None
             references[provider.instance_id] = reference.item_id
             recordings[provider.instance_id] = recording_id
 
@@ -461,13 +462,12 @@ async def test_scheduler_startup_delay(hours_since_run: int | None) -> None:
     mass.tasks.run_task.assert_not_called()
 
 
-async def test_setup_loads_read_only_music_provider() -> None:
-    """Register a playlist-only music source that can be configured more than once."""
+async def test_setup_loads_playlist_plugin() -> None:
+    """Register a browse-only playlist plugin that can be configured more than once."""
     provider, _ = await create_provider()
-    assert provider.type == ProviderType.MUSIC
-    assert isinstance(provider, MusicProvider)
-    assert provider.manifest.provides == {"playlist"}
+    assert provider.type == ProviderType.PLUGIN
+    assert isinstance(provider, PluginProvider)
+    assert not provider.manifest.provides
     assert provider.manifest.multi_instance
     assert not provider.manifest.self_service
-    assert not provider.is_streaming_provider
     assert provider.supported_features == {ProviderFeature.BROWSE}

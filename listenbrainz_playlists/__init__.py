@@ -10,7 +10,7 @@ from music_assistant_models.enums import ConfigEntryType, ProviderFeature
 from music_assistant_models.errors import SetupFailedError
 
 from music_assistant.constants import CONF_USERNAME
-from music_assistant.models.music_provider import MusicProvider
+from music_assistant.models.plugin import PluginProvider
 
 from .api_client import ListenBrainzPlaylistsClient
 from .playlist import PlaylistManager
@@ -34,7 +34,7 @@ async def setup(
     return ListenBrainzPlaylistsProvider(mass, manifest, config, SUPPORTED_FEATURES)
 
 
-class ListenBrainzPlaylistsProvider(MusicProvider):
+class ListenBrainzPlaylistsProvider(PluginProvider):
     """Expose provider-owned playlists with external-ID recording metadata."""
 
     username: str = ""
@@ -46,12 +46,6 @@ class ListenBrainzPlaylistsProvider(MusicProvider):
     def instance_name_postfix(self) -> str | None:
         """Use the configured ListenBrainz username to distinguish instances."""
         return self.username or None
-
-    @property
-    @override
-    def is_streaming_provider(self) -> bool:
-        """Keep the playlist catalog specific to the configured ListenBrainz account."""
-        return False
 
     @override
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
