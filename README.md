@@ -13,7 +13,7 @@ matching tracks through the music sources you already use.
 2. Add **ListenBrainz Playlists** under **Settings → Plugins** and enter your ListenBrainz
    username. You don't need a ListenBrainz password or API token.
 3. Go to **Browse → ListenBrainz Playlists** to pick an individual edition. For automations,
-   you can opt into [four rotating library playlists](#library-playlists-and-automations).
+   you can opt into [five rotating library playlists](#library-playlists-and-automations).
 
 You need at least one music source set up in Music Assistant for playback. ListenBrainz provides
 the playlists, not the audio. Tracks that Music Assistant can't match to your library or music
@@ -41,23 +41,24 @@ tracks. All enabled playlists still listed by ListenBrainz remain visible.
 
 ## Library playlists and automations
 
-Turn on **Add weekly playlists to the library** in the plugin's settings to add four read-only
+Turn on **Add playlists to the library** in the plugin's settings to add five read-only
 entries under **Library → Playlists**. This option is off by default and applies per plugin instance.
 
 | Library playlist | What it plays |
 | --- | --- |
+| **Daily Jams** | The newest loaded Daily Jams edition |
 | **Weekly Jams** | The newest loaded Weekly Jams edition |
 | **Last Week's Jams** | The second-newest loaded Weekly Jams edition |
 | **Weekly Exploration** | The newest loaded Weekly Exploration edition |
 | **Last Week's Exploration** | The second-newest loaded Weekly Exploration edition |
 
 These are references, not copies. Each keeps the same Music Assistant library ID as its tracks
-change from week to week. **Use the `library://playlist/<id>` URI in automations**, not the URI
+change with each edition. **Use the `library://playlist/<id>` URI in automations**, not the URI
 of an individual edition from Browse. A reference stays empty until its edition has loaded;
 if only one edition of a type is available, the last-week reference stays empty.
 Turning the option off stops the plugin from adding these entries. Any it already added stay in the
 library, continue to follow the latest editions, and keep their automation URIs.
-Disabling **Jams and explorations** also stops new weekly library entries from being added;
+Disabling **Jams and explorations** also stops new library entries from being added;
 existing entries remain in the library but are empty until you enable the category again.
 
 Individual editions remain under **Browse → ListenBrainz Playlists** and follow **Keep old playlists**.
