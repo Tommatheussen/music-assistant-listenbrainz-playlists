@@ -6,19 +6,24 @@ from typing import TYPE_CHECKING, override
 
 from music_assistant_models.background_task import TaskSchedule
 from music_assistant_models.config_entries import ConfigEntry
-from music_assistant_models.enums import ConfigEntryType, ProviderFeature
+from music_assistant_models.enums import ConfigEntryType
 from music_assistant_models.errors import SetupFailedError
 
 from music_assistant.constants import CONF_USERNAME
 from music_assistant.models.plugin import PluginProvider
 
 from .api_client import ListenBrainzPlaylistsClient
-from .config import (
+from .config import PlaylistOptions
+from .const import (
+    CONF_ADD_LIBRARY_PLAYLISTS,
+    CONF_JAMS_AND_EXPLORATIONS,
+    CONF_KEEP_OLD_PLAYLISTS,
+    CONF_YEARLY_PLAYLISTS,
     DEFAULT_ADD_LIBRARY_PLAYLISTS,
     DEFAULT_JAMS_AND_EXPLORATIONS,
     DEFAULT_KEEP_OLD_PLAYLISTS,
     DEFAULT_YEARLY_PLAYLISTS,
-    PlaylistOptions,
+    SUPPORTED_FEATURES,
 )
 from .playlist import PlaylistManager
 
@@ -29,12 +34,6 @@ if TYPE_CHECKING:
 
     from music_assistant.mass import MusicAssistant
     from music_assistant.models import ProviderInstanceType
-
-SUPPORTED_FEATURES = {ProviderFeature.BROWSE}
-CONF_KEEP_OLD_PLAYLISTS = "keep_old_playlists"
-CONF_ADD_LIBRARY_PLAYLISTS = "add_library_playlists"
-CONF_JAMS_AND_EXPLORATIONS = "jams_and_explorations"
-CONF_YEARLY_PLAYLISTS = "yearly_playlists"
 
 
 async def setup(

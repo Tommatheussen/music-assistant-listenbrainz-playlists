@@ -2,11 +2,6 @@
 
 from dataclasses import dataclass
 
-DEFAULT_JAMS_AND_EXPLORATIONS = True
-DEFAULT_YEARLY_PLAYLISTS = False
-DEFAULT_KEEP_OLD_PLAYLISTS = False
-DEFAULT_ADD_LIBRARY_PLAYLISTS = False
-
 
 @dataclass(frozen=True, kw_only=True)
 class PlaylistOptions:

@@ -110,7 +110,10 @@ async def test_instance_display_name(
     assert provider.name == expected
 
 
-async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Path) -> None:
+@pytest.mark.parametrize("source_patch", ["weekly-jams", "daily-jams"])
+async def test_two_instances_keep_separate_stable_library_playlists(
+    tmp_path: Path, source_patch: str
+) -> None:
     """Two accounts can use the same slot IDs without merging their library playlists."""
     first, mass = await create_provider()
     first.config.instance_id = f"{DOMAIN}--synthetic-one"
@@ -130,7 +133,7 @@ async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Pa
     mass.cache.handle_refresh.side_effect = lambda _: AsyncMock()
     mass.streams.audio_analysis.get_tracks_audio_metadata = AsyncMock(return_value=[None])
     music = mass.music = MusicController(mass)
-    slot = "latest-weekly-jams"
+    slot = f"latest-{source_patch}"
     references: dict[str, str] = {}
     recordings: dict[str, str] = {}
     try:
@@ -146,7 +149,12 @@ async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Pa
                 duration_ms=None,
                 artists=(),
             )
-            source = replace(source_playlist(), playlist_id=recording_id, tracks=(recording,))
+            source = replace(
+                source_playlist(),
+                playlist_id=recording_id,
+                source_patch=source_patch,
+                tracks=(recording,),
+            )
             mass.cache.get.return_value = ListenBrainzPlaylistCollection(
                 sources=(source,)
             ).to_dict()
@@ -258,6 +266,7 @@ async def test_playlist_category_options(
             (
                 "weekly-jams",
                 "weekly-exploration",
+                "daily-jams",
                 "top-missed-recordings-of-2024",
                 "top-discoveries-of-2026",
                 "unsupported",
@@ -266,7 +275,7 @@ async def test_playlist_category_options(
             1,
         )
     ]
-    expected = [*(sources[:2] if jams is not False else []), *(sources[2:4] if yearly else [])]
+    expected = [*(sources[:3] if jams is not False else []), *(sources[3:5] if yearly else [])]
     if cached:
         mass.cache.get.return_value = ListenBrainzPlaylistCollection(
             sources=tuple(sources)
@@ -305,7 +314,7 @@ async def test_playlist_category_options(
 
 
 async def test_disabled_jams_and_explorations_do_not_create_library_references() -> None:
-    """Disabling weekly playlists leaves existing aliases empty without creating new ones."""
+    """Disabling jams and explorations leaves aliases empty without creating new ones."""
     provider, mass = await create_provider()
     await enable_library_playlists(provider, mass)
     entries = {entry.key: entry for entry in await provider.get_config_entries()}
@@ -322,6 +331,8 @@ async def test_disabled_jams_and_explorations_do_not_create_library_references()
     assert await provider.browse("synthetic-instance://") == []
     assert (await provider.get_playlist("latest-weekly-jams")).name == "Weekly Jams"
     assert await provider.get_playlist_tracks("latest-weekly-jams") == []
+    assert (await provider.get_playlist("latest-daily-jams")).name == "Daily Jams"
+    assert await provider.get_playlist_tracks("latest-daily-jams") == []
     mass.music.playlists.add_item_to_library.assert_not_awaited()
 
 
@@ -357,10 +368,11 @@ async def test_keep_old_playlists_option(*, keep_old: bool | None) -> None:
     [
         ("weekly-jams", "Weekly Jams", "Last Week's Jams"),
         ("weekly-exploration", "Weekly Exploration", "Last Week's Exploration"),
+        ("daily-jams", "Daily Jams", None),
     ],
 )
-async def test_weekly_library_playlists_follow_new_sources(  # noqa: PLR0915
-    tmp_path: Path, source_patch: str, latest_name: str, previous_name: str
+async def test_library_playlists_follow_new_sources(  # noqa: PLR0915
+    tmp_path: Path, source_patch: str, latest_name: str, previous_name: str | None
 ) -> None:
     """Existing URIs remain visible as editions rotate, even after turning off creation."""
     provider, mass = await create_provider()
@@ -425,6 +437,7 @@ async def test_weekly_library_playlists_follow_new_sources(  # noqa: PLR0915
         ):
             await provider.handle_async_init()
             await provider.loaded_in_mass()
+            assert await provider.get_playlist_tracks(f"latest-{source_patch}") == []
             await provider.playlists.refresh()
             library = music.playlists
 
@@ -448,9 +461,11 @@ async def test_weekly_library_playlists_follow_new_sources(  # noqa: PLR0915
                 return reference.uri
 
             latest_uri = await assert_reference("latest", first)
-            previous_uri = await assert_reference("previous", older)
-            assert latest_uri != previous_uri
+            previous_uri = await assert_reference("previous", older) if previous_name else None
+            if previous_uri is not None:
+                assert latest_uri != previous_uri
             initial_uris = {item.uri for item in await library.library_items()}
+            assert len(initial_uris) == 5
             client.get_createdfor_playlists.return_value = [first, second]
             await provider.playlists.refresh()
             assert await assert_reference("latest", second) == latest_uri
@@ -460,7 +475,8 @@ async def test_weekly_library_playlists_follow_new_sources(  # noqa: PLR0915
             await provider.handle_async_init()
             await provider.loaded_in_mass()
             assert await assert_reference("latest", second) == latest_uri
-            assert await assert_reference("previous", first) == previous_uri
+            if previous_uri is not None:
+                assert await assert_reference("previous", first) == previous_uri
             assert {item.uri for item in await library.library_items()} == initial_uris
     finally:
         await music.database.close()
