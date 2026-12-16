@@ -5,10 +5,11 @@ from __future__ import annotations
 import re
 from html import unescape
 
-from music_assistant_models.enums import ExternalID, MediaType
+from music_assistant_models.enums import ExternalID, ImageType, MediaType
 from music_assistant_models.media_items import (
     Artist,
     ItemMapping,
+    MediaItemImage,
     MediaItemMetadata,
     Playlist,
     ProviderMapping,
@@ -61,6 +62,15 @@ def parse_track(source: ListenBrainzTrack, provider_instance: str) -> Track:
         artists=UniqueList(parse_artist(artist, provider_instance) for artist in source.artists),
     )
     track.add_external_id(ExternalID.MB_RECORDING, source.recording_mbid)
+    if source.cover_url:
+        track.metadata.add_image(
+            MediaItemImage(
+                type=ImageType.THUMB,
+                path=source.cover_url,
+                provider="coverartarchive",
+                remotely_accessible=True,
+            )
+        )
     if not track.artists and source.creator:
         track.artists.append(
             parse_artist(

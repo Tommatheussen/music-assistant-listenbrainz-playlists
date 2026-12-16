@@ -51,6 +51,7 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     mass.cache.get = AsyncMock(return_value=None)
     mass.cache.set = AsyncMock()
     mass.music.tracks.get_item_by_external_id = AsyncMock(return_value=None)
+    mass.get_provider.return_value = None
     mass.music.playlists.get_library_item_by_prov_id = AsyncMock(return_value=None)
     mass.music.playlists.add_item_to_library = AsyncMock()
     manifest = ProviderManifest(
@@ -111,7 +112,9 @@ async def test_weekly_library_playlists_follow_new_sources(  # noqa: PLR0915
     mass.config.get_raw_core_config_value.return_value = "GLOBAL"
     mass.cache.handle_refresh.side_effect = lambda _: AsyncMock()
     mass.streams.audio_analysis.get_tracks_audio_metadata = AsyncMock(return_value=[None])
-    mass.get_provider.return_value = provider
+    mass.get_provider.side_effect = lambda domain, **_: (
+        None if domain == "musicbrainz" else provider
+    )
     provider.available = True
     lookup = mass.music.tracks.get_item_by_external_id
     resolver = MediaResolver(MagicMock(mass=mass))

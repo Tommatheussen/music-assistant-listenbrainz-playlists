@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from music_assistant.providers.coverartarchive import CAA_BASE_URL
+
 PLAYLIST_EXTENSION = "https://musicbrainz.org/doc/jspf#playlist"
 TRACK_EXTENSION = "https://musicbrainz.org/doc/jspf#track"
 
@@ -39,6 +41,21 @@ def _mbid(value: Any, prefix: str) -> str:
     return identifier
 
 
+def _cover_art_url(metadata: dict[str, Any]) -> str | None:
+    """Use the release explicitly named for the cover, not the recording's release."""
+    release_id = metadata.get("caa_release_mbid")
+    image_id = metadata.get("caa_id")
+    if not isinstance(release_id, str) or type(image_id) is not int or image_id <= 0:
+        return None
+    try:
+        canonical_release_id = str(UUID(release_id))
+    except ValueError:
+        return None
+    if canonical_release_id != release_id.lower():
+        return None
+    return f"{CAA_BASE_URL}/release/{canonical_release_id}/{image_id}-500.jpg"
+
+
 @dataclass(frozen=True, kw_only=True)
 class ListenBrainzArtist:
     """An artist credit, including its source name and join phrase."""
@@ -68,6 +85,7 @@ class ListenBrainzTrack:
     album: str | None
     duration_ms: int | None
     artists: tuple[ListenBrainzArtist, ...]
+    cover_url: str | None = None
 
     @classmethod
     def from_jspf(cls, raw: dict[str, Any]) -> ListenBrainzTrack:
@@ -94,6 +112,7 @@ class ListenBrainzTrack:
             album=_text(raw.get("album")),
             duration_ms=duration,
             artists=tuple(ListenBrainzArtist.from_jspf(artist) for artist in artists),
+            cover_url=_cover_art_url(metadata),
         )
 
 

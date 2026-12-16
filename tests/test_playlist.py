@@ -1,5 +1,6 @@
 """Network-free checks of playlist metadata snapshots and refresh."""
 
+from asyncio import CancelledError, TaskGroup
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -7,13 +8,18 @@ from typing import cast
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
-from music_assistant_models.config_entries import CoreConfig
-from music_assistant_models.enums import ExternalID
+from music_assistant_models.config_entries import CoreConfig, ProviderConfig
+from music_assistant_models.enums import ExternalID, ImageType, ProviderType
 from music_assistant_models.errors import InvalidDataError, MediaNotFoundError
-from music_assistant_models.media_items import ProviderMapping, Track
+from music_assistant_models.media_items import MediaItemImage, ProviderMapping, Track
+from music_assistant_models.provider import ProviderManifest
 
 from listenbrainz_playlists import ListenBrainzPlaylistsProvider
-from listenbrainz_playlists.api_models import ListenBrainzPlaylist, ListenBrainzTrack
+from listenbrainz_playlists.api_models import (
+    TRACK_EXTENSION,
+    ListenBrainzPlaylist,
+    ListenBrainzTrack,
+)
 from listenbrainz_playlists.playlist import (
     CACHE_KEY,
     CACHE_RETENTION,
@@ -21,7 +27,10 @@ from listenbrainz_playlists.playlist import (
     PlaylistManager,
 )
 from music_assistant.controllers.cache import CacheController
+from music_assistant.controllers.music.media.tracks import TracksController
 from music_assistant.mass import MusicAssistant
+from music_assistant.providers.musicbrainz import MusicbrainzProvider
+from music_assistant.providers.musicbrainz.api_client import MusicBrainzAPIClient
 
 
 def source_playlist() -> ListenBrainzPlaylist:
@@ -63,6 +72,8 @@ def manager() -> tuple[PlaylistManager, MagicMock]:
     provider.mass.cache.get = AsyncMock(return_value=None)
     provider.mass.cache.set = AsyncMock()
     provider.mass.music.tracks.get_item_by_external_id = AsyncMock(return_value=None)
+    provider.mass.music.tracks.get_library_items_by_external_id_batch = AsyncMock(return_value={})
+    provider.mass.get_provider.return_value = None
     return PlaylistManager(cast("ListenBrainzPlaylistsProvider", provider)), provider
 
 
@@ -95,6 +106,216 @@ async def test_populate_playlist_tracks(manager: tuple[PlaylistManager, MagicMoc
     await playlists.refresh()
     provider.api.get_playlist.assert_awaited_once()
     lookup.assert_awaited_once_with(recording.recording_mbid, ExternalID.MB_RECORDING)
+
+
+@pytest.mark.parametrize("batch_available", [True, False])
+async def test_refresh_warms_musicbrainz_after_publication(
+    manager: tuple[PlaylistManager, MagicMock], *, batch_available: bool
+) -> None:
+    """Batch-check the library after publication and warm distinct misses."""
+    playlists, provider = manager
+    recording = source_recording()
+    other = replace(recording, recording_mbid="00000000-0000-4000-8000-000000000003")
+    library_id = "00000000-0000-4000-8000-00000000000a"
+    library_recording = replace(recording, recording_mbid=library_id)
+    first = replace(source_playlist(), tracks=(recording, recording, library_recording))
+    second = replace(
+        first, playlist_id="00000000-0000-4000-8000-000000000004", tracks=(recording, other)
+    )
+    provider.api.get_createdfor_playlists.return_value = [
+        replace(first, tracks=None),
+        replace(second, tracks=None),
+    ]
+    provider.api.get_playlist.side_effect = [first, second]
+    await playlists.initialize()
+
+    async def assert_published() -> None:
+        saved = ListenBrainzPlaylistCollection.from_dict(provider.mass.cache.set.call_args.args[1])
+        assert saved.sources == (first, second)
+        assert (await playlists.get_playlist(first.playlist_id)).name == first.title
+        assert (await playlists.get_artist("Synthetic artist")).name == "Synthetic artist"
+
+    async def find_library_items(*_args: object) -> dict[str, Track]:
+        await assert_published()
+        return {
+            library_id: Track(
+                item_id="123", provider="library", name="Synthetic track", provider_mappings=set()
+            )
+        }
+
+    async def lookup(_recording_id: str) -> None:
+        await assert_published()
+
+    batch = AsyncMock(side_effect=find_library_items)
+    if batch_available:
+        provider.mass.music.tracks.get_library_items_by_external_id_batch = batch
+    else:
+        del provider.mass.music.tracks.get_library_items_by_external_id_batch
+    musicbrainz = MagicMock()
+    provider.mass.get_provider.return_value = musicbrainz
+    musicbrainz.get_recording_details = AsyncMock(side_effect=lookup)
+    await playlists.refresh()
+
+    provider.mass.get_provider.assert_called_with("musicbrainz")
+    if batch_available:
+        batch.assert_awaited_once_with(
+            ExternalID.MB_RECORDING, (recording.recording_mbid, library_id, other.recording_mbid)
+        )
+    else:
+        batch.assert_not_awaited()
+    expected_ids = [recording.recording_mbid]
+    if not batch_available:
+        expected_ids.append(library_id)
+    expected_ids.append(other.recording_mbid)
+    assert musicbrainz.get_recording_details.await_args_list == [call(x) for x in expected_ids]
+    provider.mass.music.tracks.get_item_by_external_id.assert_not_awaited()
+    batch.reset_mock()
+    musicbrainz.get_recording_details.reset_mock()
+    await playlists.refresh()
+    batch.assert_not_awaited()
+    musicbrainz.get_recording_details.assert_not_awaited()
+
+
+@pytest.mark.parametrize("error_type", [InvalidDataError, TimeoutError, CancelledError])
+async def test_musicbrainz_warmup_failure_keeps_published_tracks(
+    manager: tuple[PlaylistManager, MagicMock], error_type: type[BaseException]
+) -> None:
+    """Skip bad recordings, stop on service failure, and propagate cancellation."""
+    playlists, provider = manager
+    first = source_recording()
+    second = replace(first, recording_mbid="00000000-0000-4000-8000-000000000003")
+    source = replace(source_playlist(), tracks=(first, second))
+    provider.api.get_playlist.return_value = source
+    musicbrainz = MagicMock()
+    provider.mass.get_provider.return_value = musicbrainz
+    lookup = musicbrainz.get_recording_details = AsyncMock(side_effect=[error_type, None])
+    await playlists.initialize()
+
+    if error_type is CancelledError:
+        with pytest.raises(CancelledError):
+            await playlists.refresh()
+    else:
+        await playlists.refresh()
+
+    assert lookup.await_args_list == (
+        [call(first.recording_mbid), call(second.recording_mbid)]
+        if error_type is InvalidDataError
+        else [call(first.recording_mbid)]
+    )
+    provider.mass.music.tracks.get_item_by_external_id.assert_not_awaited()
+    tracks = await playlists.get_playlist_tracks(source.playlist_id)
+    assert [track.mbid for track in tracks] == [first.recording_mbid, second.recording_mbid]
+    saved = ListenBrainzPlaylistCollection.from_dict(provider.mass.cache.set.call_args.args[1])
+    assert saved.sources == (source,)
+
+
+@pytest.mark.parametrize("legacy_snapshot", [False, True])
+async def test_playlist_cover_art_survives_cache_restore(
+    manager: tuple[PlaylistManager, MagicMock], *, legacy_snapshot: bool
+) -> None:
+    """Use the source's release artwork for an unmatched row after reloading the cache."""
+    playlists, provider = manager
+    recording_id = source_recording().recording_mbid
+    release_id = "00000000-0000-4000-8000-000000000005"
+    recording = ListenBrainzTrack.from_jspf(
+        {
+            "identifier": [f"https://musicbrainz.org/recording/{recording_id}"],
+            "title": "Synthetic source track",
+            "album": "Synthetic source album",
+            "duration": 123456,
+            "extension": {
+                TRACK_EXTENSION: {
+                    "additional_metadata": {
+                        "artists": [
+                            {
+                                "artist_mbid": "00000000-0000-4000-8000-000000000003",
+                                "artist_credit_name": "Synthetic source artist",
+                            }
+                        ],
+                        "caa_release_mbid": release_id,
+                        "caa_id": 98765,
+                    }
+                }
+            },
+        }
+    )
+    source = replace(source_playlist(), tracks=(recording,))
+    provider.api.get_playlist.return_value = source
+    lookup = provider.mass.music.tracks.get_item_by_external_id
+    await playlists.initialize()
+    await playlists.refresh()
+    lookup.assert_not_awaited()
+
+    snapshot = provider.mass.cache.set.call_args.args[1]
+    if legacy_snapshot:
+        del snapshot["sources"][0]["tracks"][0]["cover_url"]
+    provider.mass.cache.get.return_value = snapshot
+    await playlists.initialize()
+    lookup.assert_not_awaited()
+    (track,) = await playlists.get_playlist_tracks(source.playlist_id)
+    assert track.mbid == recording_id
+    assert track.name == "Synthetic source track"
+    assert track.artist_str == "Synthetic source artist"
+    assert track.album is not None
+    assert track.album.name == "Synthetic source album"
+    assert track.duration == 123
+    assert not track.provider_mappings
+    if legacy_snapshot:
+        assert track.image is None
+        return
+    assert track.image is not None
+    assert track.image.path == f"https://coverartarchive.org/release/{release_id}/98765-500.jpg"
+    assert track.image.type == ImageType.THUMB
+    assert track.image.provider == "coverartarchive"
+    assert track.image.remotely_accessible
+
+
+@pytest.mark.parametrize("has_native_cover", [False, True])
+async def test_playlist_uses_source_art_only_for_unmatched_track(
+    manager: tuple[PlaylistManager, MagicMock], *, has_native_cover: bool
+) -> None:
+    """Use native metadata for a match and retain source artwork when no match is found."""
+    playlists, provider = manager
+    recording = replace(
+        source_recording(),
+        cover_url="https://coverartarchive.org/release/00000000-0000-4000-8000-000000000005/98765-500.jpg",
+    )
+    source = replace(source_playlist(), tracks=(recording,))
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(source,)
+    ).to_dict()
+    matched = Track(
+        item_id="synthetic-native-track",
+        provider="synthetic-music-provider",
+        name="Synthetic playable recording",
+        duration=150,
+        provider_mappings={
+            ProviderMapping(
+                item_id="synthetic-native-track",
+                provider_domain="synthetic-music",
+                provider_instance="synthetic-music-provider",
+            )
+        },
+    )
+    if has_native_cover:
+        matched.metadata.add_image(
+            MediaItemImage(
+                type=ImageType.THUMB,
+                path="synthetic-provider-cover",
+                provider="synthetic-music-provider",
+            )
+        )
+    original = matched.to_dict()
+    provider.mass.music.tracks.get_item_by_external_id.side_effect = [matched, None]
+    await playlists.initialize()
+
+    (hit,) = await playlists.get_playlist_tracks(source.playlist_id)
+    assert hit.to_dict() == replace(matched, position=1).to_dict()
+    assert matched.to_dict() == original
+    (miss,) = await playlists.get_playlist_tracks(source.playlist_id)
+    assert miss.provider == "external"
+    assert miss.image is not None
+    assert miss.image.path == recording.cover_url
 
 
 async def test_list_tracks_resolves_recordings(manager: tuple[PlaylistManager, MagicMock]) -> None:
@@ -463,6 +684,65 @@ async def test_refresh_only_expired_playlist(manager: tuple[PlaylistManager, Mag
     saved = provider.mass.cache.set.call_args.args[1]
     assert saved["sources"][0]["expires_at"] == updated.expires_at
     assert saved["sources"][0]["tracks"] == []
+
+
+async def test_refresh_warms_shared_musicbrainz_cache(
+    manager: tuple[PlaylistManager, MagicMock], tmp_path: Path
+) -> None:
+    """The core recording resolver reuses metadata fetched during playlist refresh."""
+    playlists, provider = manager
+    provider.mass.cache_path = str(tmp_path)
+    provider.mass.config.get_raw_core_config_value.return_value = "GLOBAL"
+    cache = CacheController(provider.mass)
+    provider.mass.cache = cache
+    musicbrainz = MusicbrainzProvider(
+        provider.mass,
+        ProviderManifest(
+            type=ProviderType.METADATA,
+            domain="musicbrainz",
+            name="Synthetic metadata provider",
+            description="Synthetic description",
+            codeowners=[],
+        ),
+        ProviderConfig(
+            values={}, type=ProviderType.METADATA, domain="musicbrainz", instance_id="musicbrainz"
+        ),
+        set(),
+    )
+    provider.mass.get_provider.return_value = musicbrainz
+    recording = source_recording()
+    provider.api.get_playlist.return_value = replace(source_playlist(), tracks=(recording,))
+    transport = AsyncMock(return_value={"id": recording.recording_mbid, "title": recording.title})
+    try:
+        await cache.setup(CoreConfig(domain="cache", values={}))
+        await musicbrainz.handle_async_init()
+        with patch.object(MusicBrainzAPIClient, "_request", transport):
+            await playlists.initialize()
+            async with TaskGroup() as tasks:
+                provider.mass.create_task.side_effect = lambda coro, **_: tasks.create_task(coro)
+                await playlists.refresh()
+            transport.assert_awaited_once()
+            provider.mass.music.tracks.get_item_by_external_id.assert_not_awaited()
+            (track,) = await playlists.get_playlist_tracks(source_playlist().playlist_id)
+            assert track.mbid is not None
+            controller = TracksController(provider.mass)
+            resolve = AsyncMock(return_value=None)
+            with (
+                patch.object(
+                    controller, "get_library_items_by_external_id", AsyncMock(return_value=[])
+                ),
+                patch.object(controller, "_remembered_external_id", AsyncMock(return_value=None)),
+                patch.object(controller, "resolve_musicbrainz_recording", resolve),
+            ):
+                assert (
+                    await controller.get_item_by_external_id(track.mbid, ExternalID.MB_RECORDING)
+                    is None
+                )
+            assert resolve.await_args is not None
+            assert resolve.await_args.args[0].id == recording.recording_mbid
+            transport.assert_awaited_once()
+    finally:
+        await cache.close()
 
 
 async def test_sqlite_reopen_and_username_isolation(
