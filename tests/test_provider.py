@@ -64,6 +64,18 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     return provider, mass
 
 
+async def enable_library_playlists(
+    provider: ListenBrainzPlaylistsProvider, mass: MagicMock
+) -> None:
+    """Opt this provider instance into the stable library playlists."""
+    entries = {entry.key: entry for entry in await provider.get_config_entries()}
+    entry = entries["add_library_playlists"]
+    assert entry.type == ConfigEntryType.BOOLEAN
+    assert entry.default_value is False
+    provider.config.values[entry.key] = entry
+    mass.config.get_raw_provider_config_value.return_value = True
+
+
 @pytest.mark.parametrize(
     ("multiple", "custom_name", "expected"),
     [
@@ -100,6 +112,7 @@ async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Pa
     """Two accounts can use the same slot IDs without merging their library playlists."""
     first, mass = await create_provider()
     first.config.instance_id = f"{DOMAIN}--synthetic-one"
+    await enable_library_playlists(first, mass)
     second_config = replace(first.config, instance_id=f"{DOMAIN}--synthetic-two")
     second = await setup(mass, first.manifest, second_config)
     assert isinstance(second, ListenBrainzPlaylistsProvider)
@@ -169,8 +182,8 @@ async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Pa
 async def test_keep_old_playlists_option(*, keep_old: bool | None) -> None:
     """Prune by default for existing instances without a saved option."""
     provider, mass = await create_provider()
-    (entry,) = await provider.get_config_entries()
-    assert entry.key == "keep_old_playlists"
+    entries = {entry.key: entry for entry in await provider.get_config_entries()}
+    entry = entries["keep_old_playlists"]
     assert entry.type == ConfigEntryType.BOOLEAN
     assert entry.default_value is False
     if keep_old is not None:
@@ -202,8 +215,9 @@ async def test_keep_old_playlists_option(*, keep_old: bool | None) -> None:
 async def test_weekly_library_playlists_follow_new_sources(  # noqa: PLR0915
     tmp_path: Path, source_patch: str, latest_name: str, previous_name: str
 ) -> None:
-    """Both library URIs stay stable as current and previous tracks rotate."""
+    """Existing URIs remain visible as editions rotate, even after turning off creation."""
     provider, mass = await create_provider()
+    await enable_library_playlists(provider, mass)
     mass.storage_path = str(tmp_path)
     mass.config.get_raw_core_config_value.return_value = "GLOBAL"
     mass.cache.handle_refresh.side_effect = lambda _: AsyncMock()
@@ -295,6 +309,7 @@ async def test_weekly_library_playlists_follow_new_sources(  # noqa: PLR0915
             assert await assert_reference("latest", second) == latest_uri
             mass.cache.get.return_value = mass.cache.set.call_args.args[1]
             await provider.unload()
+            mass.config.get_raw_provider_config_value.return_value = False
             await provider.handle_async_init()
             await provider.loaded_in_mass()
             assert await assert_reference("latest", second) == latest_uri
@@ -342,6 +357,7 @@ async def test_weekly_playlist_metadata(*, cached: bool) -> None:
     mass.tasks.run_task.assert_not_called()
 
     assert provider.supported_features == {ProviderFeature.BROWSE}
+    mass.music.playlists.add_item_to_library.assert_not_awaited()
     playlists = await provider.browse("synthetic-instance://")
     assert [playlist.item_id for playlist in playlists] == [first.playlist_id, second.playlist_id]
     assert playlists[0].name == first.title
