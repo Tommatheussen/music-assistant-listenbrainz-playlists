@@ -30,14 +30,14 @@ if TYPE_CHECKING:
 
 CACHE_KEY = "weekly_playlist_metadata"
 CACHE_RETENTION = 30 * 24 * 3600
-WEEKLY_REFERENCES = {
+PLAYLIST_REFERENCES = {
+    "latest-daily-jams": ("daily-jams", "Daily Jams", 0),
     "latest-weekly-jams": ("weekly-jams", "Weekly Jams", 0),
     "latest-weekly-exploration": ("weekly-exploration", "Weekly Exploration", 0),
     "previous-weekly-jams": ("weekly-jams", "Last Week's Jams", 1),
     "previous-weekly-exploration": ("weekly-exploration", "Last Week's Exploration", 1),
 }
-WEEKLY_PATCHES = {patch for patch, _, _ in WEEKLY_REFERENCES.values()}
-JAMS_AND_EXPLORATIONS_PATCHES = WEEKLY_PATCHES | {"daily-jams"}
+JAMS_AND_EXPLORATIONS_PATCHES = {patch for patch, _, _ in PLAYLIST_REFERENCES.values()}
 
 
 def _is_yearly_source_patch(source_patch: str | None) -> bool:
@@ -317,7 +317,7 @@ class PlaylistManager:
         if not self.options.jams_and_explorations:
             return
         library = self.provider.mass.music.playlists
-        for item_id in WEEKLY_REFERENCES:
+        for item_id in PLAYLIST_REFERENCES:
             existing = await library.get_library_item_by_prov_id(
                 item_id=item_id, provider_instance_id_or_domain=self.provider.instance_id
             )
@@ -325,8 +325,8 @@ class PlaylistManager:
                 await library.add_item_to_library(self._reference_playlist(item_id))
 
     def _reference_playlist(self, item_id: str) -> Playlist:
-        """Return metadata for a stable weekly playlist reference."""
-        _, name, _ = WEEKLY_REFERENCES[item_id]
+        """Return metadata for a stable playlist reference."""
+        _, name, _ = PLAYLIST_REFERENCES[item_id]
         return Playlist(
             item_id=item_id,
             provider=self.provider.instance_id,
@@ -344,8 +344,8 @@ class PlaylistManager:
         )
 
     def _track_source(self, playlist_id: str) -> ManagedPlaylist | None:
-        """Resolve a weekly reference or look up a concrete playlist."""
-        if reference := WEEKLY_REFERENCES.get(playlist_id):
+        """Resolve a stable reference or look up a concrete playlist."""
+        if reference := PLAYLIST_REFERENCES.get(playlist_id):
             source_patch, _, index = reference
             candidates = sorted(
                 (
@@ -364,7 +364,7 @@ class PlaylistManager:
 
     async def get_playlist(self, playlist_id: str) -> Playlist:
         """Return published metadata, or report a missing playlist."""
-        if playlist_id in WEEKLY_REFERENCES:
+        if playlist_id in PLAYLIST_REFERENCES:
             return self._reference_playlist(playlist_id)
         if playlist := self._playlists.get(playlist_id):
             return playlist.media_item

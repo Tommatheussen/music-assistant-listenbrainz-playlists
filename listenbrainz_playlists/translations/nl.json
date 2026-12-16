@@ -13,8 +13,8 @@
       "description": "Bewaar afspeellijsten die ListenBrainz niet meer toont. Schakel dit uit om ze bij de volgende geslaagde verversing uit Music Assistant te verwijderen."
     },
     "add_library_playlists": {
-      "label": "Wekelijkse afspeellijsten toevoegen aan de bibliotheek",
-      "description": "Voeg vier wisselende wekelijkse afspeellijsten toe met vaste ID's voor automatiseringen."
+      "label": "Afspeellijsten toevoegen aan de bibliotheek",
+      "description": "Voeg wisselende dagelijkse en wekelijkse afspeellijsten toe met vaste ID's voor automatiseringen."
     },
     "username": {
       "label": "ListenBrainz-gebruikersnaam",
