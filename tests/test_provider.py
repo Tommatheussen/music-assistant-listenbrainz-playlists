@@ -180,6 +180,19 @@ async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Pa
         await music.database.close()
 
 
+async def test_config_sections() -> None:
+    """Group playlist selection separately from general behavior without adding config fields."""
+    provider, _ = await create_provider()
+    entries = await provider.get_config_entries()
+
+    assert [(entry.key, entry.category) for entry in entries] == [
+        ("jams_and_explorations", "playlist_selection"),
+        ("yearly_playlists", "playlist_selection"),
+        ("add_library_playlists", "general"),
+        ("keep_old_playlists", "general"),
+    ]
+
+
 def test_playlist_options_require_explicit_values() -> None:
     """The options snapshot requires resolved settings rather than supplying defaults."""
     values: dict[str, bool] = {}
