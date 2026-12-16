@@ -37,9 +37,15 @@ async def setup(
 class ListenBrainzPlaylistsProvider(PluginProvider):
     """Expose provider-owned playlists with external-ID recording metadata."""
 
-    username: str
+    username: str = ""
     api: ListenBrainzPlaylistsClient
     playlists: PlaylistManager
+
+    @property
+    @override
+    def instance_name_postfix(self) -> str | None:
+        """Use the configured ListenBrainz username to distinguish instances."""
+        return self.username or None
 
     @override
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:

@@ -295,7 +295,9 @@ class PlaylistManager:
         """Ensure the stable playlist references are listed in the library."""
         library = self.provider.mass.music.playlists
         for item_id in WEEKLY_REFERENCES:
-            existing = await library.get_library_item_by_prov_id(item_id, self.provider.instance_id)
+            existing = await library.get_library_item_by_prov_id(
+                item_id=item_id, provider_instance_id_or_domain=self.provider.instance_id
+            )
             if existing is None:
                 await library.add_item_to_library(self._reference_playlist(item_id))
 
@@ -313,6 +315,7 @@ class PlaylistManager:
                     provider_domain=self.provider.domain,
                     provider_instance=self.provider.instance_id,
                     in_library=True,
+                    is_unique=True,
                 )
             },
         )
