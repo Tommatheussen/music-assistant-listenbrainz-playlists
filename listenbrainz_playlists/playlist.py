@@ -176,9 +176,11 @@ class PlaylistManager:
             else:
                 await self._refresh_playlist(playlist)
                 refreshed += 1
-                recording_ids.extend(
-                    track.mbid for track in self._playlists[playlist_id].tracks if track.mbid
-                )
+                if playlist.source.source_patch in WEEKLY_PATCHES:
+                    recording_ids.extend(
+                        track.mbid for track in self._playlists[playlist_id].tracks if track.mbid
+                    )
+
         self.logger.debug(
             "Playlist refresh complete: %s refreshed, %s retained", refreshed, len(self._playlists)
         )

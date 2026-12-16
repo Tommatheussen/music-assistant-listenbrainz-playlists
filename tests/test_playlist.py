@@ -91,9 +91,14 @@ def manager() -> tuple[PlaylistManager, MagicMock]:
 async def test_yearly_playlist_without_expiry_is_reused(
     manager: tuple[PlaylistManager, MagicMock], source_patch: str, *, empty: bool
 ) -> None:
-    """Fetch yearly recordings once and retain them across refreshes and cache restores."""
+    """Reuse yearly contents without proactive warming, retaining on-demand resolution."""
     playlists, provider = manager
-    playlists = PlaylistManager(provider, replace(playlists.options, yearly_playlists=True))
+    playlists = PlaylistManager(
+        provider, replace(playlists.options, jams_and_explorations=False, yearly_playlists=True)
+    )
+    musicbrainz = MagicMock()
+    musicbrainz.get_recording_details = AsyncMock()
+    provider.mass.get_provider.return_value = musicbrainz
     source = replace(source_playlist(), source_patch=source_patch, expires_at=None)
     detail = replace(source, tracks=() if empty else (source_recording(),))
     provider.api.get_createdfor_playlists.return_value = [source]
@@ -101,7 +106,10 @@ async def test_yearly_playlist_without_expiry_is_reused(
     await playlists.initialize()
     await playlists.refresh()
     provider.api.get_playlist.assert_awaited_once_with(source.playlist_id, include_tracks=True)
+    provider.mass.music.tracks.get_item_by_external_id.assert_not_awaited()
+    musicbrainz.get_recording_details.assert_not_awaited()
     saved = provider.mass.cache.set.call_args.args[1]
+    assert ListenBrainzPlaylistCollection.from_dict(saved).sources == (detail,)
     provider.mass.cache.get.return_value = saved
     restored = PlaylistManager(provider, playlists.options)
     await restored.initialize()
@@ -114,6 +122,12 @@ async def test_yearly_playlist_without_expiry_is_reused(
             [] if empty else [source_recording().recording_mbid]
         )
     provider.api.get_playlist.assert_awaited_once()
+    musicbrainz.get_recording_details.assert_not_awaited()
+    provider.mass.music.tracks.get_library_items_by_external_id_batch.assert_not_awaited()
+    if not empty:
+        provider.mass.music.tracks.get_item_by_external_id.assert_awaited_with(
+            source_recording().recording_mbid, ExternalID.MB_RECORDING
+        )
 
 
 async def test_populate_playlist_tracks(manager: tuple[PlaylistManager, MagicMock]) -> None:
@@ -151,27 +165,46 @@ async def test_populate_playlist_tracks(manager: tuple[PlaylistManager, MagicMoc
 async def test_refresh_warms_musicbrainz_after_publication(
     manager: tuple[PlaylistManager, MagicMock], *, batch_available: bool
 ) -> None:
-    """Batch-check the library after publication and warm distinct misses."""
+    """Publish weekly and yearly contents but warm only distinct weekly library misses."""
     playlists, provider = manager
+    playlists = PlaylistManager(provider, replace(playlists.options, yearly_playlists=True))
     recording = source_recording()
     other = replace(recording, recording_mbid="00000000-0000-4000-8000-000000000003")
     library_id = "00000000-0000-4000-8000-00000000000a"
     library_recording = replace(recording, recording_mbid=library_id)
     first = replace(source_playlist(), tracks=(recording, recording, library_recording))
     second = replace(
-        first, playlist_id="00000000-0000-4000-8000-000000000004", tracks=(recording, other)
+        first,
+        playlist_id="00000000-0000-4000-8000-000000000004",
+        source_patch="weekly-exploration",
+        tracks=(recording, other),
     )
+    yearly_recording = replace(recording, recording_mbid="00000000-0000-4000-8000-000000000005")
+    discoveries = replace(
+        first,
+        playlist_id="00000000-0000-4000-8000-000000000006",
+        source_patch="top-discoveries-of-2024",
+        expires_at=None,
+        tracks=(recording, yearly_recording),
+    )
+    missed = replace(
+        discoveries,
+        playlist_id="00000000-0000-4000-8000-000000000007",
+        source_patch="top-missed-recordings-of-2026",
+        tracks=(yearly_recording,),
+    )
+    sources = (first, discoveries, second, missed)
     provider.api.get_createdfor_playlists.return_value = [
-        replace(first, tracks=None),
-        replace(second, tracks=None),
+        replace(source, tracks=None) for source in sources
     ]
-    provider.api.get_playlist.side_effect = [first, second]
+    provider.api.get_playlist.side_effect = sources
     await playlists.initialize()
 
     async def assert_published() -> None:
         saved = ListenBrainzPlaylistCollection.from_dict(provider.mass.cache.set.call_args.args[1])
-        assert saved.sources == (first, second)
-        assert (await playlists.get_playlist(first.playlist_id)).name == first.title
+        assert saved.sources == sources
+        for source in sources:
+            assert (await playlists.get_playlist(source.playlist_id)).name == source.title
         assert (await playlists.get_artist("Synthetic artist")).name == "Synthetic artist"
 
     async def find_library_items(*_args: object) -> dict[str, Track]:
