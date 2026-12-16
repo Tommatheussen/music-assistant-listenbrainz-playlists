@@ -8,8 +8,7 @@ from uuid import UUID
 
 from music_assistant.providers.coverartarchive import CAA_BASE_URL
 
-PLAYLIST_EXTENSION = "https://musicbrainz.org/doc/jspf#playlist"
-TRACK_EXTENSION = "https://musicbrainz.org/doc/jspf#track"
+from .const import PLAYLIST_EXTENSION, TRACK_EXTENSION
 
 
 def _object(value: Any) -> dict[str, Any]:

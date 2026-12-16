@@ -16,14 +16,12 @@ from music_assistant_models.provider import ProviderManifest
 
 from listenbrainz_playlists import ListenBrainzPlaylistsProvider
 from listenbrainz_playlists.api_models import (
-    TRACK_EXTENSION,
     ListenBrainzPlaylist,
     ListenBrainzTrack,
 )
 from listenbrainz_playlists.config import PlaylistOptions
+from listenbrainz_playlists.const import CACHE_KEY, CACHE_RETENTION, TRACK_EXTENSION
 from listenbrainz_playlists.playlist import (
-    CACHE_KEY,
-    CACHE_RETENTION,
     ListenBrainzPlaylistCollection,
     PlaylistManager,
 )

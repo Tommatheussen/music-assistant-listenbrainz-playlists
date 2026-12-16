@@ -16,6 +16,12 @@ from music_assistant_models.errors import InvalidDataError, MediaNotFoundError, 
 from music_assistant_models.media_items import Artist, Playlist, ProviderMapping
 
 from .api_models import ListenBrainzPlaylist
+from .const import (
+    CACHE_KEY,
+    CACHE_RETENTION,
+    JAMS_AND_EXPLORATIONS_PATCHES,
+    PLAYLIST_REFERENCES,
+)
 from .parsers import parse_playlist, parse_track
 
 if TYPE_CHECKING:
@@ -27,17 +33,6 @@ if TYPE_CHECKING:
 
     from . import ListenBrainzPlaylistsProvider
     from .config import PlaylistOptions
-
-CACHE_KEY = "weekly_playlist_metadata"
-CACHE_RETENTION = 30 * 24 * 3600
-PLAYLIST_REFERENCES = {
-    "latest-daily-jams": ("daily-jams", "Daily Jams", 0),
-    "latest-weekly-jams": ("weekly-jams", "Weekly Jams", 0),
-    "latest-weekly-exploration": ("weekly-exploration", "Weekly Exploration", 0),
-    "previous-weekly-jams": ("weekly-jams", "Last Week's Jams", 1),
-    "previous-weekly-exploration": ("weekly-exploration", "Last Week's Exploration", 1),
-}
-JAMS_AND_EXPLORATIONS_PATCHES = {patch for patch, _, _ in PLAYLIST_REFERENCES.values()}
 
 
 def _is_yearly_source_patch(source_patch: str | None) -> bool:
