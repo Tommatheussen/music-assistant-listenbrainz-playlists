@@ -24,8 +24,11 @@ Choose which playlists appear in the plugin's settings:
 
 | Option | Playlists | Default |
 | --- | --- | --- |
-| **Jams and explorations** | Personalized jams and exploration playlists | On |
+| **Jams and explorations** | Daily Jams, Weekly Jams and Weekly Exploration | On |
 | **Yearly playlists** | Top Discoveries and Top Missed Recordings for each available year | Off |
+
+Only playlists already generated for your ListenBrainz account are shown, including Daily Jams
+when available.
 
 Disabled categories are hidden, including cached editions, and their tracks are not fetched.
 Newly enabled categories appear from cache when available; otherwise, they are discovered on

@@ -258,6 +258,7 @@ async def test_playlist_category_options(
             (
                 "weekly-jams",
                 "weekly-exploration",
+                "daily-jams",
                 "top-missed-recordings-of-2024",
                 "top-discoveries-of-2026",
                 "unsupported",
@@ -266,7 +267,7 @@ async def test_playlist_category_options(
             1,
         )
     ]
-    expected = [*(sources[:2] if jams is not False else []), *(sources[2:4] if yearly else [])]
+    expected = [*(sources[:3] if jams is not False else []), *(sources[3:5] if yearly else [])]
     if cached:
         mass.cache.get.return_value = ListenBrainzPlaylistCollection(
             sources=tuple(sources)

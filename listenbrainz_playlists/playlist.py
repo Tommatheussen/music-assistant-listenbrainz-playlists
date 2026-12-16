@@ -37,6 +37,7 @@ WEEKLY_REFERENCES = {
     "previous-weekly-exploration": ("weekly-exploration", "Last Week's Exploration", 1),
 }
 WEEKLY_PATCHES = {patch for patch, _, _ in WEEKLY_REFERENCES.values()}
+JAMS_AND_EXPLORATIONS_PATCHES = WEEKLY_PATCHES | {"daily-jams"}
 
 
 def _is_yearly_source_patch(source_patch: str | None) -> bool:
@@ -176,7 +177,7 @@ class PlaylistManager:
             else:
                 await self._refresh_playlist(playlist)
                 refreshed += 1
-                if playlist.source.source_patch in WEEKLY_PATCHES:
+                if playlist.source.source_patch in JAMS_AND_EXPLORATIONS_PATCHES:
                     recording_ids.extend(
                         track.mbid for track in self._playlists[playlist_id].tracks if track.mbid
                     )
@@ -257,9 +258,9 @@ class PlaylistManager:
 
     def _is_enabled_source_patch(self, source_patch: str | None) -> bool:
         """Apply the same category selection to discovery, restore and detail responses."""
-        return (self.options.jams_and_explorations and source_patch in WEEKLY_PATCHES) or (
-            self.options.yearly_playlists and _is_yearly_source_patch(source_patch)
-        )
+        return (
+            self.options.jams_and_explorations and source_patch in JAMS_AND_EXPLORATIONS_PATCHES
+        ) or (self.options.yearly_playlists and _is_yearly_source_patch(source_patch))
 
     def _filter_playlists(
         self, sources: list[ListenBrainzPlaylist]
