@@ -67,6 +67,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
                 key=CONF_ADD_LIBRARY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=False,
+                depends_on=CONF_JAMS_AND_EXPLORATIONS,
             ),
         )
 
