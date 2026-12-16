@@ -20,6 +20,7 @@ from listenbrainz_playlists.api_models import (
     ListenBrainzPlaylist,
     ListenBrainzTrack,
 )
+from listenbrainz_playlists.config import PlaylistOptions
 from listenbrainz_playlists.playlist import (
     CACHE_KEY,
     CACHE_RETENTION,
@@ -74,7 +75,45 @@ def manager() -> tuple[PlaylistManager, MagicMock]:
     provider.mass.music.tracks.get_item_by_external_id = AsyncMock(return_value=None)
     provider.mass.music.tracks.get_library_items_by_external_id_batch = AsyncMock(return_value={})
     provider.mass.get_provider.return_value = None
-    return PlaylistManager(cast("ListenBrainzPlaylistsProvider", provider)), provider
+    options = PlaylistOptions(
+        jams_and_explorations=True,
+        yearly_playlists=False,
+        keep_old_playlists=False,
+        add_library_playlists=False,
+    )
+    return PlaylistManager(cast("ListenBrainzPlaylistsProvider", provider), options), provider
+
+
+@pytest.mark.parametrize(
+    "source_patch", ["top-discoveries-of-2024", "top-missed-recordings-of-2026"]
+)
+@pytest.mark.parametrize("empty", [False, True])
+async def test_yearly_playlist_without_expiry_is_reused(
+    manager: tuple[PlaylistManager, MagicMock], source_patch: str, *, empty: bool
+) -> None:
+    """Fetch yearly recordings once and retain them across refreshes and cache restores."""
+    playlists, provider = manager
+    playlists = PlaylistManager(provider, replace(playlists.options, yearly_playlists=True))
+    source = replace(source_playlist(), source_patch=source_patch, expires_at=None)
+    detail = replace(source, tracks=() if empty else (source_recording(),))
+    provider.api.get_createdfor_playlists.return_value = [source]
+    provider.api.get_playlist.return_value = detail
+    await playlists.initialize()
+    await playlists.refresh()
+    provider.api.get_playlist.assert_awaited_once_with(source.playlist_id, include_tracks=True)
+    saved = provider.mass.cache.set.call_args.args[1]
+    provider.mass.cache.get.return_value = saved
+    restored = PlaylistManager(provider, playlists.options)
+    await restored.initialize()
+
+    for collection in (playlists, restored):
+        assert not collection.needs_refresh
+        await collection.refresh()
+        tracks = await collection.get_playlist_tracks(source.playlist_id)
+        assert [track.mbid for track in tracks] == (
+            [] if empty else [source_recording().recording_mbid]
+        )
+    provider.api.get_playlist.assert_awaited_once()
 
 
 async def test_populate_playlist_tracks(manager: tuple[PlaylistManager, MagicMock]) -> None:
@@ -469,6 +508,7 @@ async def test_refresh_discovers_new_playlists_and_keeps_unlisted_playlists(
 ) -> None:
     """Keep old tracks without fetching their details unless the playlist reappears."""
     playlists, provider = manager
+    playlists = PlaylistManager(provider, replace(playlists.options, keep_old_playlists=True))
     fresh = replace(source_playlist(), tracks=())
     old = replace(
         fresh,
@@ -523,8 +563,7 @@ async def test_remove_unlisted_playlists(
     manager: tuple[PlaylistManager, MagicMock], *, empty_listing: bool
 ) -> None:
     """Prune omitted IDs from Browse and cache, even when discovery adds nothing."""
-    _, provider = manager
-    playlists = PlaylistManager(provider, keep_old_playlists=False)
+    playlists, provider = manager
     fresh = replace(source_playlist(), tracks=())
     older_listed = replace(fresh, playlist_id="00000000-0000-4000-8000-000000000003")
     unlisted = replace(
@@ -555,8 +594,7 @@ async def test_listing_failure_keeps_cached_playlists(
     manager: tuple[PlaylistManager, MagicMock],
 ) -> None:
     """A failed listing does not change published playlists or attempt detail requests."""
-    _, provider = manager
-    playlists = PlaylistManager(provider, keep_old_playlists=False)
+    playlists, provider = manager
     provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
         sources=(source_playlist(),)
     ).to_dict()
@@ -658,6 +696,7 @@ async def test_later_failure_preserves_completed_refresh(
 async def test_refresh_only_expired_playlist(manager: tuple[PlaylistManager, MagicMock]) -> None:
     """Refresh expired IDs independently without replacing fresh neighbours."""
     playlists, provider = manager
+    playlists = PlaylistManager(provider, replace(playlists.options, keep_old_playlists=True))
     expired = replace(source_playlist(), expires_at="1970-01-01T00:00:00+00:00")
     fresh = replace(
         source_playlist(), playlist_id="00000000-0000-4000-8000-000000000002", tracks=()
@@ -773,7 +812,9 @@ async def test_sqlite_reopen_and_username_isolation(
         await cache.setup(config)
         provider.api.get_createdfor_playlists.reset_mock()
         provider.api.get_playlist.reset_mock()
-        restored = PlaylistManager(cast("ListenBrainzPlaylistsProvider", provider))
+        restored = PlaylistManager(
+            cast("ListenBrainzPlaylistsProvider", provider), playlists.options
+        )
         await restored.initialize()
         assert (
             await restored.get_playlist(source_playlist().playlist_id)
@@ -786,7 +827,9 @@ async def test_sqlite_reopen_and_username_isolation(
         provider.api.get_playlist.assert_not_awaited()
 
         provider.username = "synthetic-other-user"
-        other_user = PlaylistManager(cast("ListenBrainzPlaylistsProvider", provider))
+        other_user = PlaylistManager(
+            cast("ListenBrainzPlaylistsProvider", provider), playlists.options
+        )
         await other_user.initialize()
         provider.api.get_createdfor_playlists.assert_awaited_once_with("synthetic-other-user")
     finally:

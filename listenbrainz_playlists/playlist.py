@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from music_assistant.providers.musicbrainz import MusicbrainzProvider
 
     from . import ListenBrainzPlaylistsProvider
+    from .config import PlaylistOptions
 
 CACHE_KEY = "weekly_playlist_metadata"
 CACHE_RETENTION = 30 * 24 * 3600
@@ -87,19 +88,10 @@ class ManagedPlaylist:
 class PlaylistManager:
     """Discover enabled playlists and apply the configured retention policy."""
 
-    def __init__(
-        self,
-        provider: ListenBrainzPlaylistsProvider,
-        *,
-        keep_old_playlists: bool = True,
-        jams_and_explorations: bool = True,
-        yearly_playlists: bool = False,
-    ) -> None:
-        """Initialize an empty collection for the owning provider."""
+    def __init__(self, provider: ListenBrainzPlaylistsProvider, options: PlaylistOptions) -> None:
+        """Initialize an empty collection with the owning provider's option snapshot."""
         self.provider = provider
-        self._keep_old_playlists = keep_old_playlists
-        self._jams_and_explorations = jams_and_explorations
-        self._yearly_playlists = yearly_playlists
+        self.options = options
         self._playlists: dict[str, ManagedPlaylist] = {}
         self._source_playlists: ListenBrainzPlaylistCollection | None = None
 
@@ -236,7 +228,7 @@ class PlaylistManager:
             len(new_sources),
         )
         removed_ids = (
-            set() if self._keep_old_playlists else self._playlists.keys() - listed_playlists
+            set() if self.options.keep_old_playlists else self._playlists.keys() - listed_playlists
         )
         if self._source_playlists is not None and not new_sources and not removed_ids:
             return set(listed_playlists)
@@ -263,8 +255,8 @@ class PlaylistManager:
 
     def _is_enabled_source_patch(self, source_patch: str | None) -> bool:
         """Apply the same category selection to discovery, restore and detail responses."""
-        return (self._jams_and_explorations and source_patch in WEEKLY_PATCHES) or (
-            self._yearly_playlists and _is_yearly_source_patch(source_patch)
+        return (self.options.jams_and_explorations and source_patch in WEEKLY_PATCHES) or (
+            self.options.yearly_playlists and _is_yearly_source_patch(source_patch)
         )
 
     def _filter_playlists(
@@ -319,7 +311,7 @@ class PlaylistManager:
 
     async def ensure_library_references(self) -> None:
         """Ensure the stable playlist references are listed in the library."""
-        if not self._jams_and_explorations:
+        if not self.options.jams_and_explorations:
             return
         library = self.provider.mass.music.playlists
         for item_id in WEEKLY_REFERENCES:

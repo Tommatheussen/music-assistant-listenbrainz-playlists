@@ -1,6 +1,6 @@
 """Network-free checks of the metadata-only playlist provider."""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -18,6 +18,7 @@ from listenbrainz_playlists.api_models import (
     ListenBrainzPlaylist,
     ListenBrainzTrack,
 )
+from listenbrainz_playlists.config import PlaylistOptions
 from listenbrainz_playlists.playlist import ListenBrainzPlaylistCollection, PlaylistManager
 from music_assistant.constants import CONF_USERNAME
 from music_assistant.controllers.music.controller import MusicController
@@ -72,6 +73,7 @@ async def enable_library_playlists(
     entry = entries["add_library_playlists"]
     assert entry.type == ConfigEntryType.BOOLEAN
     assert entry.default_value is False
+    assert entry.depends_on == "jams_and_explorations"
     provider.config.values[entry.key] = entry
     mass.config.get_raw_provider_config_value.return_value = True
 
@@ -176,6 +178,138 @@ async def test_two_instances_keep_separate_stable_library_playlists(tmp_path: Pa
             assert track.mbid == recordings[provider.instance_id]
     finally:
         await music.database.close()
+
+
+def test_playlist_options_require_explicit_values() -> None:
+    """The options snapshot requires resolved settings rather than supplying defaults."""
+    values: dict[str, bool] = {}
+    with pytest.raises(TypeError):
+        PlaylistOptions(**values)
+
+
+@pytest.mark.parametrize("saved", [False, True])
+async def test_playlist_options_are_shared_snapshot(*, saved: bool) -> None:
+    """Share effective defaults or saved settings without rereading them during registration."""
+    provider, mass = await create_provider()
+    entries = {entry.key: entry for entry in await provider.get_config_entries()}
+    defaults = {
+        "jams_and_explorations": True,
+        "yearly_playlists": False,
+        "keep_old_playlists": False,
+        "add_library_playlists": False,
+    }
+    assert {key: entries[key].default_value for key in defaults} == defaults
+    settings = dict.fromkeys(defaults, True) if saved else {}
+    provider.config.values.update({key: entries[key] for key in settings})
+    mass.config.get_raw_provider_config_value.side_effect = lambda _, key: settings.get(key)
+    mass.cache.get.return_value = ListenBrainzPlaylistCollection(sources=()).to_dict()
+    await provider.handle_async_init()
+
+    assert asdict(provider.playlist_options) == (settings if saved else defaults)
+    assert provider.playlists.options is provider.playlist_options
+    settings.update(dict.fromkeys(defaults, False))
+    await provider.loaded_in_mass()
+
+    if saved:
+        mass.music.playlists.add_item_to_library.assert_awaited()
+    else:
+        mass.music.playlists.add_item_to_library.assert_not_awaited()
+
+
+@pytest.mark.parametrize("cached", [False, True])
+@pytest.mark.parametrize(
+    ("jams", "yearly"),
+    [(None, None), (False, False), (False, True), (True, False), (True, True)],
+)
+async def test_playlist_category_options(
+    *, cached: bool, jams: bool | None, yearly: bool | None
+) -> None:
+    """Apply category defaults and saved options to discovery, restore and detail fetching."""
+    provider, mass = await create_provider()
+    entries = {entry.key: entry for entry in await provider.get_config_entries()}
+    options = {"jams_and_explorations": jams, "yearly_playlists": yearly}
+    for key, value in options.items():
+        entry = entries[key]
+        assert entry.type == ConfigEntryType.BOOLEAN
+        assert entry.default_value is (key == "jams_and_explorations")
+        if value is not None:
+            provider.config.values[key] = entry
+    mass.config.get_raw_provider_config_value.side_effect = lambda _, key: options.get(key)
+    sources = [
+        replace(
+            source_playlist(),
+            playlist_id=f"00000000-0000-4000-8000-{index:012d}",
+            source_patch=source_patch,
+        )
+        for index, source_patch in enumerate(
+            (
+                "weekly-jams",
+                "weekly-exploration",
+                "top-missed-recordings-of-2024",
+                "top-discoveries-of-2026",
+                "unsupported",
+                None,
+            ),
+            1,
+        )
+    ]
+    expected = [*(sources[:2] if jams is not False else []), *(sources[2:4] if yearly else [])]
+    if cached:
+        mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+            sources=tuple(sources)
+        ).to_dict()
+    client = MagicMock()
+    client.get_createdfor_playlists = AsyncMock(return_value=sources)
+    client.get_playlist = AsyncMock(
+        side_effect=lambda item_id, **_: replace(
+            next(source for source in sources if source.playlist_id == item_id), tracks=()
+        )
+    )
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
+        await provider.handle_async_init()
+        assert [item.item_id for item in await provider.browse("synthetic-instance://")] == [
+            source.playlist_id for source in expected
+        ]
+        if cached:
+            client.get_createdfor_playlists.assert_not_awaited()
+        else:
+            saved = ListenBrainzPlaylistCollection.from_dict(mass.cache.set.call_args.args[1])
+            assert saved.sources == tuple(expected)
+        await provider.playlists.refresh()
+
+    assert [args.args[0] for args in client.get_playlist.await_args_list] == [
+        source.playlist_id for source in expected
+    ]
+    for source in sources:
+        if source in expected:
+            assert (await provider.get_playlist(source.playlist_id)).name == source.title
+            assert await provider.get_playlist_tracks(source.playlist_id) == []
+        else:
+            with pytest.raises(MediaNotFoundError):
+                await provider.get_playlist(source.playlist_id)
+            with pytest.raises(MediaNotFoundError):
+                await provider.get_playlist_tracks(source.playlist_id)
+
+
+async def test_disabled_jams_and_explorations_do_not_create_library_references() -> None:
+    """Disabling weekly playlists leaves existing aliases empty without creating new ones."""
+    provider, mass = await create_provider()
+    await enable_library_playlists(provider, mass)
+    entries = {entry.key: entry for entry in await provider.get_config_entries()}
+    provider.config.values["jams_and_explorations"] = entries["jams_and_explorations"]
+    options = {"jams_and_explorations": False, "add_library_playlists": True}
+    mass.config.get_raw_provider_config_value.side_effect = lambda _, key: options.get(key)
+    mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(replace(source_playlist(), tracks=()),)
+    ).to_dict()
+
+    await provider.handle_async_init()
+    await provider.loaded_in_mass()
+
+    assert await provider.browse("synthetic-instance://") == []
+    assert (await provider.get_playlist("latest-weekly-jams")).name == "Weekly Jams"
+    assert await provider.get_playlist_tracks("latest-weekly-jams") == []
+    mass.music.playlists.add_item_to_library.assert_not_awaited()
 
 
 @pytest.mark.parametrize("keep_old", [None, False, True])
@@ -459,6 +593,12 @@ async def test_scheduler_startup_delay(hours_since_run: int | None) -> None:
     """Never-run and overdue tasks start promptly; a future persisted run is respected."""
     provider, mass = await create_provider()
     provider.playlists = MagicMock(spec=PlaylistManager)
+    provider.playlist_options = PlaylistOptions(
+        jams_and_explorations=True,
+        yearly_playlists=False,
+        keep_old_playlists=False,
+        add_library_playlists=False,
+    )
     await provider.loaded_in_mass()
     registration = mass.tasks.register_scheduled_task.call_args.kwargs
     now = datetime(2026, 1, 1, tzinfo=UTC)

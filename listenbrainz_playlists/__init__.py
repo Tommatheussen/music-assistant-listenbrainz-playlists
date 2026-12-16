@@ -13,6 +13,13 @@ from music_assistant.constants import CONF_USERNAME
 from music_assistant.models.plugin import PluginProvider
 
 from .api_client import ListenBrainzPlaylistsClient
+from .config import (
+    DEFAULT_ADD_LIBRARY_PLAYLISTS,
+    DEFAULT_JAMS_AND_EXPLORATIONS,
+    DEFAULT_KEEP_OLD_PLAYLISTS,
+    DEFAULT_YEARLY_PLAYLISTS,
+    PlaylistOptions,
+)
 from .playlist import PlaylistManager
 
 if TYPE_CHECKING:
@@ -43,6 +50,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     username: str = ""
     api: ListenBrainzPlaylistsClient
     playlists: PlaylistManager
+    playlist_options: PlaylistOptions
 
     @property
     @override
@@ -57,22 +65,22 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
             ConfigEntry(
                 key=CONF_JAMS_AND_EXPLORATIONS,
                 type=ConfigEntryType.BOOLEAN,
-                default_value=True,
+                default_value=DEFAULT_JAMS_AND_EXPLORATIONS,
             ),
             ConfigEntry(
                 key=CONF_YEARLY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
-                default_value=False,
+                default_value=DEFAULT_YEARLY_PLAYLISTS,
             ),
             ConfigEntry(
                 key=CONF_KEEP_OLD_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
-                default_value=False,
+                default_value=DEFAULT_KEEP_OLD_PLAYLISTS,
             ),
             ConfigEntry(
                 key=CONF_ADD_LIBRARY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
-                default_value=False,
+                default_value=DEFAULT_ADD_LIBRARY_PLAYLISTS,
                 depends_on=CONF_JAMS_AND_EXPLORATIONS,
             ),
         )
@@ -89,12 +97,21 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         self.api = ListenBrainzPlaylistsClient(self.mass)
         self.api.logger = self.logger
 
-        self.playlists = PlaylistManager(
-            self,
-            jams_and_explorations=self.get_config_value(CONF_JAMS_AND_EXPLORATIONS, default=True),
-            yearly_playlists=self.get_config_value(CONF_YEARLY_PLAYLISTS, default=False),
-            keep_old_playlists=self.get_config_value(CONF_KEEP_OLD_PLAYLISTS, default=False),
+        self.playlist_options = PlaylistOptions(
+            jams_and_explorations=self.get_config_value(
+                CONF_JAMS_AND_EXPLORATIONS, default=DEFAULT_JAMS_AND_EXPLORATIONS
+            ),
+            yearly_playlists=self.get_config_value(
+                CONF_YEARLY_PLAYLISTS, default=DEFAULT_YEARLY_PLAYLISTS
+            ),
+            keep_old_playlists=self.get_config_value(
+                CONF_KEEP_OLD_PLAYLISTS, default=DEFAULT_KEEP_OLD_PLAYLISTS
+            ),
+            add_library_playlists=self.get_config_value(
+                CONF_ADD_LIBRARY_PLAYLISTS, default=DEFAULT_ADD_LIBRARY_PLAYLISTS
+            ),
         )
+        self.playlists = PlaylistManager(self, self.playlist_options)
         await self.playlists.initialize()
 
     async def loaded_in_mass(self) -> None:
@@ -108,7 +125,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
             schedule=TaskSchedule.hourly(every=6),
             initial_delay=10,
         )
-        if self.get_config_value(CONF_ADD_LIBRARY_PLAYLISTS, default=False):
+        if self.playlist_options.add_library_playlists:
             await self.playlists.ensure_library_references()
 
     @override
