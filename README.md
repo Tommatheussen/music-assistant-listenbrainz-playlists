@@ -1,7 +1,7 @@
 # ListenBrainz Playlists
 
-Bring your [ListenBrainz](https://listenbrainz.org/) **Weekly Jams** and **Weekly Exploration**
-playlists into [Music Assistant](https://www.music-assistant.io/). ListenBrainz generates the
+Bring your personalized [ListenBrainz](https://listenbrainz.org/) playlists into
+[Music Assistant](https://www.music-assistant.io/). ListenBrainz generates the
 playlists from your listening history. The plugin shows them in Music Assistant and plays
 matching tracks through the music sources you already use.
 
@@ -20,10 +20,21 @@ the playlists, not the audio. Tracks that Music Assistant can't match to your li
 sources stay visible but may be unavailable to play. The first time you open or play a playlist,
 it may take a while for Music Assistant to find matches.
 
-The plugin checks for new weekly playlists every six hours. **Keep old playlists** is off by
+Choose which playlists appear in the plugin's settings:
+
+| Option | Playlists | Default |
+| --- | --- | --- |
+| **Jams and explorations** | Personalized jams and exploration playlists | On |
+| **Yearly playlists** | Top Discoveries and Top Missed Recordings for each available year | Off |
+
+Disabled categories are hidden, including cached editions, and their tracks are not fetched.
+Newly enabled categories appear from cache when available; otherwise, they are discovered on
+the next scheduled check.
+
+The plugin checks for new playlists every six hours. **Keep old playlists** is off by
 default, so playlists that ListenBrainz no longer lists are removed from Browse and the cache on
 the next successful check. Turn it on to keep those cached playlists without refreshing their
-tracks. All supported playlists still listed by ListenBrainz remain visible.
+tracks. All enabled playlists still listed by ListenBrainz remain visible.
 
 ## Library playlists and automations
 
@@ -43,6 +54,8 @@ of an individual edition from Browse. A reference stays empty until its edition 
 if only one edition of a type is available, the last-week reference stays empty.
 Turning the option off stops the plugin from adding these entries. Any it already added stay in the
 library, continue to follow the latest editions, and keep their automation URIs.
+Disabling **Jams and explorations** also stops new weekly library entries from being added;
+existing entries remain in the library but are empty until you enable the category again.
 
 Individual editions remain under **Browse → ListenBrainz Playlists** and follow **Keep old playlists**.
 The plugin does not create or edit anything on ListenBrainz.
