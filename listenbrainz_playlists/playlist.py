@@ -295,10 +295,10 @@ class PlaylistManager:
         """Ensure the stable playlist references are listed in the library."""
         library = self.provider.mass.music.playlists
         for item_id in WEEKLY_REFERENCES:
-            existing = await library.get_library_items_by_prov_id(
-                provider_instance=self.provider.instance_id, provider_item_id=item_id, limit=1
+            existing = await library.get_library_item_by_prov_id(
+                item_id=item_id, provider_instance_id_or_domain=self.provider.instance_id
             )
-            if not existing:
+            if existing is None:
                 await library.add_item_to_library(self._reference_playlist(item_id))
 
     def _reference_playlist(self, item_id: str) -> Playlist:
