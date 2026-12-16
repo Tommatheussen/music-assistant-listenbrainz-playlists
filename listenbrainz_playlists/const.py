@@ -16,7 +16,7 @@ DEFAULT_YEARLY_PLAYLISTS = False
 DEFAULT_KEEP_OLD_PLAYLISTS = False
 DEFAULT_ADD_LIBRARY_PLAYLISTS = False
 
-CACHE_KEY = "weekly_playlist_metadata"
+CACHE_KEY = "playlist_metadata"
 CACHE_RETENTION = 30 * 24 * 3600
 
 PLAYLIST_EXTENSION = "https://musicbrainz.org/doc/jspf#playlist"
