@@ -120,7 +120,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
 
     async def loaded_in_mass(self) -> None:
         """Register managed refreshes and add library playlist references if enabled."""
-        task_id = f"refresh_listenbrainz_playlists_{self.instance_id}"
+        task_id = f"refresh_{self.instance_id}"
         self.logger.debug("Registering playlist refresh task %s (every 6 hours)", task_id)
         self.mass.tasks.register_scheduled_task(
             task_id=task_id,
@@ -137,7 +137,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         """Unregister the refresh task and cancel its active work."""
         self.logger.debug("Unregistering playlist refresh task (removed=%s)", is_removed)
         self.mass.tasks.unregister_scheduled_task(
-            f"refresh_listenbrainz_playlists_{self.instance_id}",
+            f"refresh_{self.instance_id}",
             clear_persisted_state=is_removed,
         )
 

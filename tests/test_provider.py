@@ -494,7 +494,7 @@ async def test_weekly_playlist_metadata(*, cached: bool) -> None:
         await provider.handle_async_init()
         await provider.loaded_in_mass()
 
-    task_id = "refresh_listenbrainz_playlists_synthetic-instance"
+    task_id = "refresh_synthetic-instance"
     mass.tasks.register_scheduled_task.assert_called_once()
     registration = mass.tasks.register_scheduled_task.call_args.kwargs
     assert registration["task_id"] == task_id
