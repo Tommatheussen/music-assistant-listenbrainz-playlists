@@ -1,4 +1,4 @@
-"""Browse ListenBrainz weekly playlists in Music Assistant."""
+"""Browse ListenBrainz generated playlists in Music Assistant."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 SUPPORTED_FEATURES = {ProviderFeature.BROWSE}
 CONF_KEEP_OLD_PLAYLISTS = "keep_old_playlists"
 CONF_ADD_LIBRARY_PLAYLISTS = "add_library_playlists"
+CONF_JAMS_AND_EXPLORATIONS = "jams_and_explorations"
 
 
 async def setup(
@@ -50,8 +51,13 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
 
     @override
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
-        """Return the playlist retention and library options."""
+        """Return playlist category, retention and library options."""
         return (
+            ConfigEntry(
+                key=CONF_JAMS_AND_EXPLORATIONS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=True,
+            ),
             ConfigEntry(
                 key=CONF_KEEP_OLD_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
@@ -78,6 +84,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
 
         self.playlists = PlaylistManager(
             self,
+            jams_and_explorations=self.get_config_value(CONF_JAMS_AND_EXPLORATIONS, default=True),
             keep_old_playlists=self.get_config_value(CONF_KEEP_OLD_PLAYLISTS, default=False),
         )
         await self.playlists.initialize()
@@ -106,11 +113,11 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         )
 
     async def browse(self, path: str) -> list[Playlist]:
-        """Return weekly playlists at the provider's browse root."""
+        """Return enabled playlists at the provider's browse root."""
         return await self.playlists.browse(path)
 
     async def get_playlist(self, prov_playlist_id: str) -> Playlist:
-        """Return metadata of a loaded weekly playlist."""
+        """Return metadata of a loaded playlist."""
         return await self.playlists.get_playlist(prov_playlist_id)
 
     async def get_artist(self, prov_artist_id: str) -> Artist:

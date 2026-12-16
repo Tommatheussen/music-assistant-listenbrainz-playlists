@@ -3,7 +3,7 @@
   "domain": "listenbrainz_playlists",
   "stage": "alpha",
   "name": "ListenBrainz Playlists",
-  "description": "Browse your ListenBrainz Weekly Jams and Weekly Exploration playlists and play matching tracks from your Music Assistant music sources.",
+  "description": "Browse your personalized ListenBrainz playlists and play matching tracks from your Music Assistant music sources.",
   "codeowners": ["@Tommatheussen"],
   "provides": [],
   "requirements": [],

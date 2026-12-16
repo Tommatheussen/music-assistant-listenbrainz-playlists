@@ -74,14 +74,19 @@ class ManagedPlaylist:
 
 
 class PlaylistManager:
-    """Discover weekly playlists and apply the configured retention policy."""
+    """Discover enabled playlists and apply the configured retention policy."""
 
     def __init__(
-        self, provider: ListenBrainzPlaylistsProvider, *, keep_old_playlists: bool = True
+        self,
+        provider: ListenBrainzPlaylistsProvider,
+        *,
+        keep_old_playlists: bool = True,
+        jams_and_explorations: bool = True,
     ) -> None:
         """Initialize an empty collection for the owning provider."""
         self.provider = provider
         self._keep_old_playlists = keep_old_playlists
+        self._jams_and_explorations = jams_and_explorations
         self._playlists: dict[str, ManagedPlaylist] = {}
         self._source_playlists: ListenBrainzPlaylistCollection | None = None
 
@@ -112,7 +117,7 @@ class PlaylistManager:
             else:
                 self._playlists = playlists
                 self._source_playlists = snapshot
-                self.logger.debug("Restored %s cached weekly playlists", len(playlists))
+                self.logger.debug("Restored %s cached playlists", len(playlists))
                 return
         self.logger.debug("No usable cached playlist collection; discovering playlists")
         await self._discover_playlists()
@@ -239,7 +244,7 @@ class PlaylistManager:
         self._playlists = playlists
         self._source_playlists = snapshot
         self.logger.debug(
-            "Discovered %s weekly playlists and removed %s", len(new_sources), len(removed_ids)
+            "Discovered %s playlists and removed %s", len(new_sources), len(removed_ids)
         )
         return set(listed_playlists)
 
@@ -293,6 +298,8 @@ class PlaylistManager:
 
     async def ensure_library_references(self) -> None:
         """Ensure the stable playlist references are listed in the library."""
+        if not self._jams_and_explorations:
+            return
         library = self.provider.mass.music.playlists
         for item_id in WEEKLY_REFERENCES:
             existing = await library.get_library_item_by_prov_id(
