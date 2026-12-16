@@ -27,6 +27,7 @@ SUPPORTED_FEATURES = {ProviderFeature.BROWSE}
 CONF_KEEP_OLD_PLAYLISTS = "keep_old_playlists"
 CONF_ADD_LIBRARY_PLAYLISTS = "add_library_playlists"
 CONF_JAMS_AND_EXPLORATIONS = "jams_and_explorations"
+CONF_YEARLY_PLAYLISTS = "yearly_playlists"
 
 
 async def setup(
@@ -59,6 +60,11 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
                 default_value=True,
             ),
             ConfigEntry(
+                key=CONF_YEARLY_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=False,
+            ),
+            ConfigEntry(
                 key=CONF_KEEP_OLD_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=False,
@@ -86,6 +92,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         self.playlists = PlaylistManager(
             self,
             jams_and_explorations=self.get_config_value(CONF_JAMS_AND_EXPLORATIONS, default=True),
+            yearly_playlists=self.get_config_value(CONF_YEARLY_PLAYLISTS, default=False),
             keep_old_playlists=self.get_config_value(CONF_KEEP_OLD_PLAYLISTS, default=False),
         )
         await self.playlists.initialize()

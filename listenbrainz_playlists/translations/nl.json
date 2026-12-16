@@ -4,6 +4,10 @@
       "label": "Jams en ontdekkingen",
       "description": "Toon je jams- en ontdekkingsafspeellijsten van ListenBrainz."
     },
+    "yearly_playlists": {
+      "label": "Jaarlijkse afspeellijsten",
+      "description": "Toon je jaarlijkse Top Discoveries- en Top Missed Recordings-afspeellijsten."
+    },
     "keep_old_playlists": {
       "label": "Oude afspeellijsten bewaren",
       "description": "Bewaar afspeellijsten die ListenBrainz niet meer toont. Schakel dit uit om ze bij de volgende geslaagde verversing uit Music Assistant te verwijderen."

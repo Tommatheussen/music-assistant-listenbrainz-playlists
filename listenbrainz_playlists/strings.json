@@ -4,6 +4,10 @@
       "label": "Jams and explorations",
       "description": "Show your ListenBrainz jams and exploration playlists."
     },
+    "yearly_playlists": {
+      "label": "Yearly playlists",
+      "description": "Show your yearly Top Discoveries and Top Missed Recordings playlists."
+    },
     "keep_old_playlists": {
       "label": "Keep old playlists",
       "description": "Keep cached playlists that ListenBrainz no longer lists. Turn this off to remove them from Music Assistant on the next successful refresh."
