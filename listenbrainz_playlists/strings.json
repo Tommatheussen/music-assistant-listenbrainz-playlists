@@ -1,5 +1,13 @@
 {
   "config_entries": {
+    "jams_and_explorations": {
+      "label": "Jams and explorations",
+      "description": "Show your ListenBrainz jams and exploration playlists."
+    },
+    "yearly_playlists": {
+      "label": "Yearly playlists",
+      "description": "Show your yearly Top Discoveries and Top Missed Recordings playlists."
+    },
     "keep_old_playlists": {
       "label": "Keep old playlists",
       "description": "Keep cached playlists that ListenBrainz no longer lists. Turn this off to remove them from Music Assistant on the next successful refresh."
@@ -13,8 +21,12 @@
       "description": "Your ListenBrainz username (the same as your MusicBrainz username). No password or API token is required."
     }
   },
+  "config_categories": {
+    "playlist_selection": "Playlist selection",
+    "general": "General"
+  },
   "manifest": {
     "name": "ListenBrainz Playlists",
-    "description": "Browse your ListenBrainz Weekly Jams and Weekly Exploration playlists and play matching tracks from your Music Assistant music sources."
+    "description": "Browse your personalized ListenBrainz playlists and play matching tracks from your Music Assistant music sources."
   }
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from time import time
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from music_assistant.providers.musicbrainz import MusicbrainzProvider
 
     from . import ListenBrainzPlaylistsProvider
+    from .config import PlaylistOptions
 
 CACHE_KEY = "weekly_playlist_metadata"
 CACHE_RETENTION = 30 * 24 * 3600
@@ -35,6 +37,14 @@ WEEKLY_REFERENCES = {
     "previous-weekly-exploration": ("weekly-exploration", "Last Week's Exploration", 1),
 }
 WEEKLY_PATCHES = {patch for patch, _, _ in WEEKLY_REFERENCES.values()}
+
+
+def _is_yearly_source_patch(source_patch: str | None) -> bool:
+    """Recognize yearly playlists independently of their display titles."""
+    return bool(
+        source_patch
+        and re.fullmatch(r"(?:top-discoveries|top-missed-recordings)-of-[0-9]{4}", source_patch)
+    )
 
 
 def _playlist_creation_date(playlist: ManagedPlaylist) -> datetime:
@@ -64,8 +74,10 @@ class ManagedPlaylist:
     @property
     def needs_refresh(self) -> bool:
         """Fetch missing recordings, otherwise refresh only after source expiration."""
-        if self.source.tracks is None or not self.source.expires_at:
+        if self.source.tracks is None:
             return True
+        if not self.source.expires_at:
+            return not _is_yearly_source_patch(self.source.source_patch)
         try:
             expiration = datetime.fromisoformat(self.source.expires_at)
         except ValueError:
@@ -74,14 +86,12 @@ class ManagedPlaylist:
 
 
 class PlaylistManager:
-    """Discover weekly playlists and apply the configured retention policy."""
+    """Discover enabled playlists and apply the configured retention policy."""
 
-    def __init__(
-        self, provider: ListenBrainzPlaylistsProvider, *, keep_old_playlists: bool = True
-    ) -> None:
-        """Initialize an empty collection for the owning provider."""
+    def __init__(self, provider: ListenBrainzPlaylistsProvider, options: PlaylistOptions) -> None:
+        """Initialize an empty collection with the owning provider's option snapshot."""
         self.provider = provider
-        self._keep_old_playlists = keep_old_playlists
+        self.options = options
         self._playlists: dict[str, ManagedPlaylist] = {}
         self._source_playlists: ListenBrainzPlaylistCollection | None = None
 
@@ -112,7 +122,7 @@ class PlaylistManager:
             else:
                 self._playlists = playlists
                 self._source_playlists = snapshot
-                self.logger.debug("Restored %s cached weekly playlists", len(playlists))
+                self.logger.debug("Restored %s cached playlists", len(playlists))
                 return
         self.logger.debug("No usable cached playlist collection; discovering playlists")
         await self._discover_playlists()
@@ -124,7 +134,7 @@ class PlaylistManager:
         return {
             source.playlist_id: self._build_playlist(source)
             for source in snapshot.sources
-            if source.source_patch in WEEKLY_PATCHES
+            if self._is_enabled_source_patch(source.source_patch)
         }
 
     def _build_playlist(self, source: ListenBrainzPlaylist) -> ManagedPlaylist:
@@ -166,9 +176,11 @@ class PlaylistManager:
             else:
                 await self._refresh_playlist(playlist)
                 refreshed += 1
-                recording_ids.extend(
-                    track.mbid for track in self._playlists[playlist_id].tracks if track.mbid
-                )
+                if playlist.source.source_patch in WEEKLY_PATCHES:
+                    recording_ids.extend(
+                        track.mbid for track in self._playlists[playlist_id].tracks if track.mbid
+                    )
+
         self.logger.debug(
             "Playlist refresh complete: %s refreshed, %s retained", refreshed, len(self._playlists)
         )
@@ -218,7 +230,7 @@ class PlaylistManager:
             len(new_sources),
         )
         removed_ids = (
-            set() if self._keep_old_playlists else self._playlists.keys() - listed_playlists
+            set() if self.options.keep_old_playlists else self._playlists.keys() - listed_playlists
         )
         if self._source_playlists is not None and not new_sources and not removed_ids:
             return set(listed_playlists)
@@ -239,9 +251,15 @@ class PlaylistManager:
         self._playlists = playlists
         self._source_playlists = snapshot
         self.logger.debug(
-            "Discovered %s weekly playlists and removed %s", len(new_sources), len(removed_ids)
+            "Discovered %s playlists and removed %s", len(new_sources), len(removed_ids)
         )
         return set(listed_playlists)
+
+    def _is_enabled_source_patch(self, source_patch: str | None) -> bool:
+        """Apply the same category selection to discovery, restore and detail responses."""
+        return (self.options.jams_and_explorations and source_patch in WEEKLY_PATCHES) or (
+            self.options.yearly_playlists and _is_yearly_source_patch(source_patch)
+        )
 
     def _filter_playlists(
         self, sources: list[ListenBrainzPlaylist]
@@ -250,7 +268,7 @@ class PlaylistManager:
         return {
             source.playlist_id: source
             for source in sources
-            if source.source_patch in WEEKLY_PATCHES
+            if self._is_enabled_source_patch(source.source_patch)
         }
 
     async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
@@ -263,7 +281,9 @@ class PlaylistManager:
             playlist.source.expires_at,
         )
         source = await self.provider.api.get_playlist(playlist_id, include_tracks=True)
-        if source.playlist_id != playlist_id or source.source_patch not in WEEKLY_PATCHES:
+        if source.playlist_id != playlist_id or not self._is_enabled_source_patch(
+            source.source_patch
+        ):
             raise InvalidDataError("Unexpected playlist metadata returned by ListenBrainz")
         if source.tracks is None:
             raise InvalidDataError("ListenBrainz playlist details did not include recordings")
@@ -293,6 +313,8 @@ class PlaylistManager:
 
     async def ensure_library_references(self) -> None:
         """Ensure the stable playlist references are listed in the library."""
+        if not self.options.jams_and_explorations:
+            return
         library = self.provider.mass.music.playlists
         for item_id in WEEKLY_REFERENCES:
             existing = await library.get_library_item_by_prov_id(

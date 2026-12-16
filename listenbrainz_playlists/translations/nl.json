@@ -1,5 +1,13 @@
 {
   "config_entries": {
+    "jams_and_explorations": {
+      "label": "Jams en ontdekkingen",
+      "description": "Toon je jams- en ontdekkingsafspeellijsten van ListenBrainz."
+    },
+    "yearly_playlists": {
+      "label": "Jaarlijkse afspeellijsten",
+      "description": "Toon je jaarlijkse Top Discoveries- en Top Missed Recordings-afspeellijsten."
+    },
     "keep_old_playlists": {
       "label": "Oude afspeellijsten bewaren",
       "description": "Bewaar afspeellijsten die ListenBrainz niet meer toont. Schakel dit uit om ze bij de volgende geslaagde verversing uit Music Assistant te verwijderen."
@@ -13,8 +21,12 @@
       "description": "Je ListenBrainz-gebruikersnaam (dezelfde als je MusicBrainz-gebruikersnaam). Een wachtwoord of API-token is niet nodig."
     }
   },
+  "config_categories": {
+    "playlist_selection": "Afspeellijstselectie",
+    "general": "Algemeen"
+  },
   "manifest": {
     "name": "ListenBrainz Playlists",
-    "description": "Blader door je Weekly Jams- en Weekly Exploration-afspeellijsten van ListenBrainz en speel overeenkomende nummers af via je muziekbronnen in Music Assistant."
+    "description": "Blader door je gepersonaliseerde afspeellijsten van ListenBrainz en speel overeenkomende nummers af via je muziekbronnen in Music Assistant."
   }
 }

@@ -1,4 +1,4 @@
-"""Browse ListenBrainz weekly playlists in Music Assistant."""
+"""Browse ListenBrainz generated playlists in Music Assistant."""
 
 from __future__ import annotations
 
@@ -13,6 +13,13 @@ from music_assistant.constants import CONF_USERNAME
 from music_assistant.models.plugin import PluginProvider
 
 from .api_client import ListenBrainzPlaylistsClient
+from .config import (
+    DEFAULT_ADD_LIBRARY_PLAYLISTS,
+    DEFAULT_JAMS_AND_EXPLORATIONS,
+    DEFAULT_KEEP_OLD_PLAYLISTS,
+    DEFAULT_YEARLY_PLAYLISTS,
+    PlaylistOptions,
+)
 from .playlist import PlaylistManager
 
 if TYPE_CHECKING:
@@ -26,6 +33,8 @@ if TYPE_CHECKING:
 SUPPORTED_FEATURES = {ProviderFeature.BROWSE}
 CONF_KEEP_OLD_PLAYLISTS = "keep_old_playlists"
 CONF_ADD_LIBRARY_PLAYLISTS = "add_library_playlists"
+CONF_JAMS_AND_EXPLORATIONS = "jams_and_explorations"
+CONF_YEARLY_PLAYLISTS = "yearly_playlists"
 
 
 async def setup(
@@ -41,6 +50,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     username: str = ""
     api: ListenBrainzPlaylistsClient
     playlists: PlaylistManager
+    playlist_options: PlaylistOptions
 
     @property
     @override
@@ -50,17 +60,32 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
 
     @override
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
-        """Return the playlist retention and library options."""
+        """Return playlist category, retention and library options."""
         return (
             ConfigEntry(
-                key=CONF_KEEP_OLD_PLAYLISTS,
+                key=CONF_JAMS_AND_EXPLORATIONS,
                 type=ConfigEntryType.BOOLEAN,
-                default_value=False,
+                default_value=DEFAULT_JAMS_AND_EXPLORATIONS,
+                category="playlist_selection",
+            ),
+            ConfigEntry(
+                key=CONF_YEARLY_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=DEFAULT_YEARLY_PLAYLISTS,
+                category="playlist_selection",
             ),
             ConfigEntry(
                 key=CONF_ADD_LIBRARY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
-                default_value=False,
+                default_value=DEFAULT_ADD_LIBRARY_PLAYLISTS,
+                category="general",
+                depends_on=CONF_JAMS_AND_EXPLORATIONS,
+            ),
+            ConfigEntry(
+                key=CONF_KEEP_OLD_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=DEFAULT_KEEP_OLD_PLAYLISTS,
+                category="general",
             ),
         )
 
@@ -76,15 +101,26 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         self.api = ListenBrainzPlaylistsClient(self.mass)
         self.api.logger = self.logger
 
-        self.playlists = PlaylistManager(
-            self,
-            keep_old_playlists=self.get_config_value(CONF_KEEP_OLD_PLAYLISTS, default=False),
+        self.playlist_options = PlaylistOptions(
+            jams_and_explorations=self.get_config_value(
+                CONF_JAMS_AND_EXPLORATIONS, default=DEFAULT_JAMS_AND_EXPLORATIONS
+            ),
+            yearly_playlists=self.get_config_value(
+                CONF_YEARLY_PLAYLISTS, default=DEFAULT_YEARLY_PLAYLISTS
+            ),
+            keep_old_playlists=self.get_config_value(
+                CONF_KEEP_OLD_PLAYLISTS, default=DEFAULT_KEEP_OLD_PLAYLISTS
+            ),
+            add_library_playlists=self.get_config_value(
+                CONF_ADD_LIBRARY_PLAYLISTS, default=DEFAULT_ADD_LIBRARY_PLAYLISTS
+            ),
         )
+        self.playlists = PlaylistManager(self, self.playlist_options)
         await self.playlists.initialize()
 
     async def loaded_in_mass(self) -> None:
         """Register managed refreshes and add library playlist references if enabled."""
-        task_id = f"refresh_listenbrainz_playlists_{self.instance_id}"
+        task_id = f"refresh_{self.instance_id}"
         self.logger.debug("Registering playlist refresh task %s (every 6 hours)", task_id)
         self.mass.tasks.register_scheduled_task(
             task_id=task_id,
@@ -93,7 +129,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
             schedule=TaskSchedule.hourly(every=6),
             initial_delay=10,
         )
-        if self.get_config_value(CONF_ADD_LIBRARY_PLAYLISTS, default=False):
+        if self.playlist_options.add_library_playlists:
             await self.playlists.ensure_library_references()
 
     @override
@@ -101,16 +137,16 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         """Unregister the refresh task and cancel its active work."""
         self.logger.debug("Unregistering playlist refresh task (removed=%s)", is_removed)
         self.mass.tasks.unregister_scheduled_task(
-            f"refresh_listenbrainz_playlists_{self.instance_id}",
+            f"refresh_{self.instance_id}",
             clear_persisted_state=is_removed,
         )
 
     async def browse(self, path: str) -> list[Playlist]:
-        """Return weekly playlists at the provider's browse root."""
+        """Return enabled playlists at the provider's browse root."""
         return await self.playlists.browse(path)
 
     async def get_playlist(self, prov_playlist_id: str) -> Playlist:
-        """Return metadata of a loaded weekly playlist."""
+        """Return metadata of a loaded playlist."""
         return await self.playlists.get_playlist(prov_playlist_id)
 
     async def get_artist(self, prov_artist_id: str) -> Artist:
