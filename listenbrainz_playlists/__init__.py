@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 
 SUPPORTED_FEATURES = {ProviderFeature.BROWSE}
 CONF_KEEP_OLD_PLAYLISTS = "keep_old_playlists"
+CONF_ADD_LIBRARY_PLAYLISTS = "add_library_playlists"
 
 
 async def setup(
@@ -49,10 +50,15 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
 
     @override
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
-        """Return the playlist retention option."""
+        """Return the playlist retention and library options."""
         return (
             ConfigEntry(
                 key=CONF_KEEP_OLD_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=False,
+            ),
+            ConfigEntry(
+                key=CONF_ADD_LIBRARY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=False,
             ),
@@ -77,7 +83,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         await self.playlists.initialize()
 
     async def loaded_in_mass(self) -> None:
-        """Register managed refreshes and publish library playlist references."""
+        """Register managed refreshes and add library playlist references if enabled."""
         task_id = f"refresh_listenbrainz_playlists_{self.instance_id}"
         self.logger.debug("Registering playlist refresh task %s (every 6 hours)", task_id)
         self.mass.tasks.register_scheduled_task(
@@ -87,7 +93,8 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
             schedule=TaskSchedule.hourly(every=6),
             initial_delay=10,
         )
-        await self.playlists.ensure_library_references()
+        if self.get_config_value(CONF_ADD_LIBRARY_PLAYLISTS, default=False):
+            await self.playlists.ensure_library_references()
 
     @override
     async def unload(self, is_removed: bool = False) -> None:

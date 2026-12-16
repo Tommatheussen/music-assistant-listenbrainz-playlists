@@ -12,8 +12,8 @@ matching tracks through the music sources you already use.
    this repository instead, see [Development](#development).
 2. Add **ListenBrainz Playlists** under **Settings → Plugins** and enter your ListenBrainz
    username. You don't need a ListenBrainz password or API token.
-3. Go to **Library → Playlists** for the [four weekly playlists](#library-playlists-and-automations),
-   or **Browse → ListenBrainz Playlists** to pick an individual edition.
+3. Go to **Browse → ListenBrainz Playlists** to pick an individual edition. For automations,
+   you can opt into [four rotating library playlists](#library-playlists-and-automations).
 
 You need at least one music source set up in Music Assistant for playback. ListenBrainz provides
 the playlists, not the audio. Tracks that Music Assistant can't match to your library or music
@@ -27,7 +27,8 @@ tracks. All supported playlists still listed by ListenBrainz remain visible.
 
 ## Library playlists and automations
 
-When the provider loads, it automatically adds four read-only entries under **Library → Playlists**:
+Turn on **Add weekly playlists to the library** in the plugin's settings to add four read-only
+entries under **Library → Playlists**. This option is off by default and applies per plugin instance.
 
 | Library playlist | What it plays |
 | --- | --- |
@@ -40,6 +41,8 @@ These are references, not copies. Each keeps the same Music Assistant library ID
 change from week to week. **Use the `library://playlist/<id>` URI in automations**, not the URI
 of an individual edition from Browse. A reference stays empty until its edition has loaded;
 if only one edition of a type is available, the last-week reference stays empty.
+Turning the option off stops the plugin from adding these entries. Any it already added stay in the
+library, continue to follow the latest editions, and keep their automation URIs.
 
 Individual editions remain under **Browse → ListenBrainz Playlists** and follow **Keep old playlists**.
 The plugin does not create or edit anything on ListenBrainz.

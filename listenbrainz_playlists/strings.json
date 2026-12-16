@@ -4,6 +4,10 @@
       "label": "Keep old playlists",
       "description": "Keep cached playlists that ListenBrainz no longer lists. Turn this off to remove them from Music Assistant on the next successful refresh."
     },
+    "add_library_playlists": {
+      "label": "Add weekly playlists to the library",
+      "description": "Add four rotating weekly playlists with stable IDs for automations."
+    },
     "username": {
       "label": "ListenBrainz username",
       "description": "Your ListenBrainz username (the same as your MusicBrainz username). No password or API token is required."
