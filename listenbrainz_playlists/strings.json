@@ -21,6 +21,10 @@
       "description": "Your ListenBrainz username (the same as your MusicBrainz username). No password or API token is required."
     }
   },
+  "config_categories": {
+    "playlist_selection": "Playlist selection",
+    "general": "General"
+  },
   "manifest": {
     "name": "ListenBrainz Playlists",
     "description": "Browse your personalized ListenBrainz playlists and play matching tracks from your Music Assistant music sources."

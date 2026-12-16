@@ -21,6 +21,10 @@
       "description": "Je ListenBrainz-gebruikersnaam (dezelfde als je MusicBrainz-gebruikersnaam). Een wachtwoord of API-token is niet nodig."
     }
   },
+  "config_categories": {
+    "playlist_selection": "Afspeellijstselectie",
+    "general": "Algemeen"
+  },
   "manifest": {
     "name": "ListenBrainz Playlists",
     "description": "Blader door je gepersonaliseerde afspeellijsten van ListenBrainz en speel overeenkomende nummers af via je muziekbronnen in Music Assistant."

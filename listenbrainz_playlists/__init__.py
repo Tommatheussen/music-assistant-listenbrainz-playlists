@@ -66,22 +66,26 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
                 key=CONF_JAMS_AND_EXPLORATIONS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_JAMS_AND_EXPLORATIONS,
+                category="playlist_selection",
             ),
             ConfigEntry(
                 key=CONF_YEARLY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_YEARLY_PLAYLISTS,
-            ),
-            ConfigEntry(
-                key=CONF_KEEP_OLD_PLAYLISTS,
-                type=ConfigEntryType.BOOLEAN,
-                default_value=DEFAULT_KEEP_OLD_PLAYLISTS,
+                category="playlist_selection",
             ),
             ConfigEntry(
                 key=CONF_ADD_LIBRARY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_ADD_LIBRARY_PLAYLISTS,
+                category="general",
                 depends_on=CONF_JAMS_AND_EXPLORATIONS,
+            ),
+            ConfigEntry(
+                key=CONF_KEEP_OLD_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=DEFAULT_KEEP_OLD_PLAYLISTS,
+                category="general",
             ),
         )
 
