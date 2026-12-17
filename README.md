@@ -13,7 +13,7 @@ matching tracks through the music sources you already use.
 2. Add **ListenBrainz Playlists** under **Settings → Plugins** and enter your ListenBrainz
    username. You don't need a ListenBrainz password or API token.
 3. Go to **Browse → ListenBrainz Playlists** to pick an individual edition. For automations,
-   you can opt into [five rotating library playlists](#library-playlists-and-automations).
+   use the [stable URIs for rotating playlists](#library-playlists-and-automations).
 
 You need at least one music source set up in Music Assistant for playback. ListenBrainz provides
 the playlists, not the audio. Tracks that Music Assistant can't match to your library or music
@@ -41,25 +41,36 @@ tracks. All enabled playlists still listed by ListenBrainz remain visible.
 
 ## Library playlists and automations
 
-Turn on **Add playlists to the library** in the plugin's settings to add five read-only
-entries under **Library → Playlists**. This option is off by default and applies per plugin instance.
+For automations, use the stable Music Assistant URI
+`<instance_id>://playlist/<playlist_id>`. These playlist IDs follow the latest or previous
+loaded edition. A URI copied from an individual edition in Browse points to that edition only.
 
-| Library playlist | What it plays |
-| --- | --- |
-| **Daily Jams** | The newest loaded Daily Jams edition |
-| **Weekly Jams** | The newest loaded Weekly Jams edition |
-| **Last Week's Jams** | The second-newest loaded Weekly Jams edition |
-| **Weekly Exploration** | The newest loaded Weekly Exploration edition |
-| **Last Week's Exploration** | The second-newest loaded Weekly Exploration edition |
+Use the full Music Assistant instance ID for your ListenBrainz account, not your username or just
+`listenbrainz_playlists`. Reuse the part before `://` from that account's Browse edition URI, or look
+up `instance_id` in Music Assistant's `providers` API response. For example, if your instance ID is
+`listenbrainz_playlists--a1B2c3D4`, use
+`listenbrainz_playlists--a1B2c3D4://playlist/latest-weekly-jams` for Weekly Jams. If you remove and
+re-add the plugin instance, update your automations with the new instance ID.
 
-These are references, not copies. Each keeps the same Music Assistant library ID as its tracks
-change with each edition. **Use the `library://playlist/<id>` URI in automations**, not the URI
-of an individual edition from Browse. A reference stays empty until its edition has loaded;
-if only one edition of a type is available, the last-week reference stays empty.
-Turning the option off stops the plugin from adding these entries. Any it already added stay in the
-library, continue to follow the latest editions, and keep their automation URIs.
-Disabling **Jams and explorations** also stops new library entries from being added;
-existing entries remain in the library but are empty until you enable the category again.
+| Playlist | Playlist ID | What it plays |
+| --- | --- | --- |
+| **Daily Jams** | `latest-daily-jams` | The newest loaded Daily Jams edition |
+| **Weekly Jams** | `latest-weekly-jams` | The newest loaded Weekly Jams edition |
+| **Last Week's Jams** | `previous-weekly-jams` | The second-newest loaded Weekly Jams edition |
+| **Weekly Exploration** | `latest-weekly-exploration` | The newest loaded Weekly Exploration edition |
+| **Last Week's Exploration** | `previous-weekly-exploration` | The second-newest loaded Weekly Exploration edition |
+
+A rotating playlist is empty until the corresponding edition's tracks have loaded. The two
+**Last Week's** entries use the previous loaded edition, which may not be from the previous
+calendar week. This depends on the playlists the ListenBrainz created for your account, there have been issues in the past with generating the playlists.
+They stay empty if only one edition of that type has loaded.
+
+Turn on **Add playlists to the library** to show these five read-only references under
+**Library → Playlists**. This option is off by default, applies per plugin instance, and isn't
+required for the stable automation URIs. Turning it off stops adding entries but does not
+remove existing ones. Existing `library://playlist/<id>` URIs still work for those entries.
+Disabling **Jams and explorations** leaves the rotating playlists empty and stops new library
+entries from being added.
 
 Individual editions remain under **Browse → ListenBrainz Playlists** and follow **Keep old playlists**.
 The plugin does not create or edit anything on ListenBrainz.
