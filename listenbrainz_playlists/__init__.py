@@ -1,4 +1,4 @@
-"""Browse ListenBrainz generated playlists in Music Assistant."""
+"""Browse ListenBrainz generated and user-owned public playlists in Music Assistant."""
 
 from __future__ import annotations
 
@@ -18,10 +18,12 @@ from .const import (
     CONF_ADD_LIBRARY_PLAYLISTS,
     CONF_JAMS_AND_EXPLORATIONS,
     CONF_KEEP_OLD_PLAYLISTS,
+    CONF_PUBLIC_PLAYLISTS,
     CONF_YEARLY_PLAYLISTS,
     DEFAULT_ADD_LIBRARY_PLAYLISTS,
     DEFAULT_JAMS_AND_EXPLORATIONS,
     DEFAULT_KEEP_OLD_PLAYLISTS,
+    DEFAULT_PUBLIC_PLAYLISTS,
     DEFAULT_YEARLY_PLAYLISTS,
     SUPPORTED_FEATURES,
 )
@@ -74,6 +76,12 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
                 category="playlist_selection",
             ),
             ConfigEntry(
+                key=CONF_PUBLIC_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=DEFAULT_PUBLIC_PLAYLISTS,
+                category="playlist_selection",
+            ),
+            ConfigEntry(
                 key=CONF_ADD_LIBRARY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_ADD_LIBRARY_PLAYLISTS,
@@ -106,6 +114,9 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
             ),
             yearly_playlists=self.get_config_value(
                 CONF_YEARLY_PLAYLISTS, default=DEFAULT_YEARLY_PLAYLISTS
+            ),
+            public_playlists=self.get_config_value(
+                CONF_PUBLIC_PLAYLISTS, default=DEFAULT_PUBLIC_PLAYLISTS
             ),
             keep_old_playlists=self.get_config_value(
                 CONF_KEEP_OLD_PLAYLISTS, default=DEFAULT_KEEP_OLD_PLAYLISTS

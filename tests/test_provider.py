@@ -189,13 +189,14 @@ async def test_two_instances_keep_separate_stable_library_playlists(
 
 
 async def test_config_sections() -> None:
-    """Group playlist selection separately from general behavior without adding config fields."""
+    """Group all playlist categories separately from general behavior."""
     provider, _ = await create_provider()
     entries = await provider.get_config_entries()
 
     assert [(entry.key, entry.category) for entry in entries] == [
         ("jams_and_explorations", "playlist_selection"),
         ("yearly_playlists", "playlist_selection"),
+        ("public_playlists", "playlist_selection"),
         ("add_library_playlists", "general"),
         ("keep_old_playlists", "general"),
     ]
@@ -216,6 +217,7 @@ async def test_playlist_options_are_shared_snapshot(*, saved: bool) -> None:
     defaults = {
         "jams_and_explorations": True,
         "yearly_playlists": False,
+        "public_playlists": False,
         "keep_old_playlists": False,
         "add_library_playlists": False,
     }
@@ -625,6 +627,7 @@ async def test_scheduler_startup_delay(hours_since_run: int | None) -> None:
     provider.playlist_options = PlaylistOptions(
         jams_and_explorations=True,
         yearly_playlists=False,
+        public_playlists=False,
         keep_old_playlists=False,
         add_library_playlists=False,
     )

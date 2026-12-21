@@ -9,5 +9,6 @@ class PlaylistOptions:
 
     jams_and_explorations: bool
     yearly_playlists: bool
+    public_playlists: bool
     keep_old_playlists: bool
     add_library_playlists: bool

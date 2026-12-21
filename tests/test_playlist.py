@@ -76,6 +76,7 @@ def manager() -> tuple[PlaylistManager, MagicMock]:
     options = PlaylistOptions(
         jams_and_explorations=True,
         yearly_playlists=False,
+        public_playlists=False,
         keep_old_playlists=False,
         add_library_playlists=False,
     )
