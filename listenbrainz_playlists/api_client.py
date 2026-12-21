@@ -28,7 +28,18 @@ class ListenBrainzPlaylistsClient(ListenBrainzClient):
 
         :param username: The ListenBrainz username.
         """
-        endpoint = f"user/{quote(username, safe='')}/playlists/createdfor"
+        return await self._get_playlists(f"user/{quote(username, safe='')}/playlists/createdfor")
+
+    async def get_user_playlists(self, username: str) -> list[ListenBrainzPlaylist]:
+        """
+        Fetch all public playlist metadata owned by a user, without authentication.
+
+        :param username: The ListenBrainz username.
+        """
+        return await self._get_playlists(f"user/{quote(username, safe='')}/playlists")
+
+    async def _get_playlists(self, endpoint: str) -> list[ListenBrainzPlaylist]:
+        """Fetch and validate a complete paginated playlist listing without recordings."""
         playlists: list[ListenBrainzPlaylist] = []
         offset = 0
         while True:
