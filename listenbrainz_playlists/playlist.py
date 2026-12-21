@@ -213,6 +213,8 @@ class PlaylistManager:
     async def _discover_playlists(self) -> set[str]:
         """Reconcile discovery and return the supported IDs currently listed."""
         sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
+        if self.options.public_playlists:
+            sources.extend(await self.provider.api.get_user_playlists(self.provider.username))
         listed_playlists = self._filter_playlists(sources)
         new_sources = {
             playlist_id: source
