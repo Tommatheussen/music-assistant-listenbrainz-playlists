@@ -130,7 +130,7 @@ class PlaylistManager:
         return {
             source.playlist_id: self._build_playlist(source)
             for source in snapshot.sources
-            if self._is_enabled_source_patch(source.source_patch)
+            if self._is_enabled_playlist(source)
         }
 
     def _build_playlist(self, source: ListenBrainzPlaylist) -> ManagedPlaylist:
@@ -253,20 +253,21 @@ class PlaylistManager:
         )
         return set(listed_playlists)
 
-    def _is_enabled_source_patch(self, source_patch: str | None) -> bool:
+    def _is_enabled_playlist(self, source: ListenBrainzPlaylist) -> bool:
         """Apply the same category selection to discovery, restore and detail responses."""
+        if source.creator == self.provider.username:
+            return self.options.public_playlists
         return (
-            self.options.jams_and_explorations and source_patch in JAMS_AND_EXPLORATIONS_PATCHES
-        ) or (self.options.yearly_playlists and _is_yearly_source_patch(source_patch))
+            self.options.jams_and_explorations
+            and source.source_patch in JAMS_AND_EXPLORATIONS_PATCHES
+        ) or (self.options.yearly_playlists and _is_yearly_source_patch(source.source_patch))
 
     def _filter_playlists(
         self, sources: list[ListenBrainzPlaylist]
     ) -> dict[str, ListenBrainzPlaylist]:
         """Return matching playlists keyed by ID."""
         return {
-            source.playlist_id: source
-            for source in sources
-            if self._is_enabled_source_patch(source.source_patch)
+            source.playlist_id: source for source in sources if self._is_enabled_playlist(source)
         }
 
     async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
@@ -279,9 +280,7 @@ class PlaylistManager:
             playlist.source.expires_at,
         )
         source = await self.provider.api.get_playlist(playlist_id, include_tracks=True)
-        if source.playlist_id != playlist_id or not self._is_enabled_source_patch(
-            source.source_patch
-        ):
+        if source.playlist_id != playlist_id or not self._is_enabled_playlist(source):
             raise InvalidDataError("Unexpected playlist metadata returned by ListenBrainz")
         if source.tracks is None:
             raise InvalidDataError("ListenBrainz playlist details did not include recordings")
