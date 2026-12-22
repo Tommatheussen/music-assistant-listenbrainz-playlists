@@ -31,8 +31,8 @@ Only playlists already generated for your ListenBrainz account are shown, includ
 when available.
 
 Disabled categories are hidden, including cached editions, and their tracks are not fetched.
-Newly enabled categories appear from cache when available; otherwise, they are discovered on
-the next scheduled check.
+Saving playlist settings queues a refresh as soon as the plugin reloads, unless its refresh task
+is disabled. Newly enabled playlists appear in Browse as soon as they are discovered.
 
 The plugin checks for new playlists every six hours. **Keep old playlists** is off by
 default, so playlists that ListenBrainz no longer lists are removed from Browse and the cache on

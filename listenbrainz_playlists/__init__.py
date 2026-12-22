@@ -132,13 +132,15 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         """Register managed refreshes and add library playlist references if enabled."""
         task_id = f"refresh_{self.instance_id}"
         self.logger.debug("Registering playlist refresh task %s (every 6 hours)", task_id)
-        self.mass.tasks.register_scheduled_task(
+        task = self.mass.tasks.register_scheduled_task(
             task_id=task_id,
             name="Refresh ListenBrainz playlists",
             handler=self.playlists.refresh,
             schedule=TaskSchedule.hourly(every=6),
-            initial_delay=10,
         )
+        # Config changes reload the provider; a recent task run must not delay discovery.
+        if task.schedule is not None and task.schedule.enabled:
+            self.mass.tasks.run_task(task_id)
         if self.playlist_options.add_library_playlists:
             await self.playlists.ensure_library_references()
 
@@ -146,7 +148,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     async def unload(self, is_removed: bool = False) -> None:
         """Unregister the refresh task and cancel its active work."""
         self.logger.debug("Unregistering playlist refresh task (removed=%s)", is_removed)
-        self.mass.tasks.unregister_scheduled_task(
+        await self.mass.tasks.unregister_scheduled_task_and_wait(
             f"refresh_{self.instance_id}",
             clear_persisted_state=is_removed,
         )
