@@ -67,13 +67,24 @@ class ManagedPlaylist:
     media_item: Playlist
     tracks: tuple[Track, ...]
 
-    @property
-    def needs_refresh(self) -> bool:
-        """Fetch missing recordings, otherwise refresh only after source expiration."""
+    def needs_refresh(self, listed_last_modified_at: str | None) -> bool:
+        """
+        Check whether recordings are missing, expired, or out of date.
+
+        :param listed_last_modified_at: Modification timestamp from the current listing.
+        """
         if self.source.tracks is None:
             return True
+        # Yearly playlists are not expected to change once generated.
+        if _is_yearly_source_patch(self.source.source_patch):
+            return False
+        if self.source.source_patch not in JAMS_AND_EXPLORATIONS_PATCHES:
+            return (
+                not listed_last_modified_at
+                or listed_last_modified_at != self.source.last_modified_at
+            )
         if not self.source.expires_at:
-            return not _is_yearly_source_patch(self.source.source_patch)
+            return True
         try:
             expiration = datetime.fromisoformat(self.source.expires_at)
         except ValueError:
@@ -95,13 +106,6 @@ class PlaylistManager:
     def logger(self) -> Logger:
         """Return the owning provider's logger."""
         return self.provider.logger
-
-    @property
-    def needs_refresh(self) -> bool:
-        """Report whether any known supported playlist has expired."""
-        return self._source_playlists is None or any(
-            playlist.needs_refresh for playlist in self._playlists.values()
-        )
 
     async def initialize(self) -> None:
         """Restore known playlists or discover them on a cache miss, without detail requests."""
@@ -161,13 +165,12 @@ class PlaylistManager:
     async def refresh(self) -> None:
         """Discover new playlists and refresh only playlists still listed by ListenBrainz."""
         self.logger.debug("Starting playlist refresh (%s known)", len(self._playlists))
-        listed_ids = await self._discover_playlists()
+        listed_playlists = await self._discover_playlists()
         refreshed = 0
         recording_ids: list[str] = []
-        for playlist_id, playlist in tuple(self._playlists.items()):
-            if playlist_id not in listed_ids:
-                self.logger.debug("Keeping unlisted playlist %s without refresh", playlist_id)
-            elif not playlist.needs_refresh:
+        for playlist_id, listed_source in listed_playlists.items():
+            playlist = self._playlists[playlist_id]
+            if not playlist.needs_refresh(listed_source.last_modified_at):
                 self.logger.debug("Skipping fresh playlist %s", playlist_id)
             else:
                 await self._refresh_playlist(playlist)
@@ -210,8 +213,8 @@ class PlaylistManager:
                 self.logger.debug("Stopping MusicBrainz cache warm-up: %s", type(err).__name__)
                 break
 
-    async def _discover_playlists(self) -> set[str]:
-        """Reconcile discovery and return the supported IDs currently listed."""
+    async def _discover_playlists(self) -> dict[str, ListenBrainzPlaylist]:
+        """Reconcile membership and return current listing metadata by ID."""
         sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
         if self.options.public_playlists:
             sources.extend(await self.provider.api.get_user_playlists(self.provider.username))
@@ -231,7 +234,7 @@ class PlaylistManager:
             set() if self.options.keep_old_playlists else self._playlists.keys() - listed_playlists
         )
         if self._source_playlists is not None and not new_sources and not removed_ids:
-            return set(listed_playlists)
+            return listed_playlists
 
         playlists = {
             playlist_id: playlist
@@ -251,7 +254,7 @@ class PlaylistManager:
         self.logger.debug(
             "Discovered %s playlists and removed %s", len(new_sources), len(removed_ids)
         )
-        return set(listed_playlists)
+        return listed_playlists
 
     def _is_enabled_playlist(self, source: ListenBrainzPlaylist) -> bool:
         """Apply the same category selection to discovery, restore and detail responses."""
