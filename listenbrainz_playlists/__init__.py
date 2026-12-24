@@ -131,7 +131,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     async def loaded_in_mass(self) -> None:
         """Register managed refreshes and add library playlist references if enabled."""
         task_id = f"refresh_{self.instance_id}"
-        self.logger.debug("Registering playlist refresh task %s (every 6 hours)", task_id)
+        self.logger.debug("Registering playlist refresh task %s", task_id)
         task = self.mass.tasks.register_scheduled_task(
             task_id=task_id,
             name="Refresh ListenBrainz playlists",

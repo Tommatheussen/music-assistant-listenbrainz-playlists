@@ -171,8 +171,17 @@ class PlaylistManager:
         for playlist_id, listed_source in listed_playlists.items():
             playlist = self._playlists[playlist_id]
             if not playlist.needs_refresh(listed_source.last_modified_at):
-                self.logger.debug("Skipping fresh playlist %s", playlist_id)
+                self.logger.debug("Reusing cached recordings for playlist %s", playlist_id)
             else:
+                self.logger.debug(
+                    "Fetching playlist %s (recordings loaded=%s, cached expires_at=%s, "
+                    "cached last_modified_at=%s, listed last_modified_at=%s)",
+                    playlist_id,
+                    playlist.source.tracks is not None,
+                    playlist.source.expires_at,
+                    playlist.source.last_modified_at,
+                    listed_source.last_modified_at,
+                )
                 await self._refresh_playlist(playlist)
                 refreshed += 1
                 if playlist.source.source_patch in JAMS_AND_EXPLORATIONS_PATCHES:
@@ -181,7 +190,9 @@ class PlaylistManager:
                     )
 
         self.logger.debug(
-            "Playlist refresh complete: %s refreshed, %s retained", refreshed, len(self._playlists)
+            "Playlist refresh complete: %s refreshed, %s available in Browse",
+            refreshed,
+            len(self._playlists),
         )
         await self._warm_musicbrainz_cache(recording_ids)
 
@@ -225,7 +236,7 @@ class PlaylistManager:
             if playlist_id not in self._playlists
         }
         self.logger.debug(
-            "Playlist discovery: %s returned, %s supported, %s new",
+            "Playlist discovery: %s returned, %s enabled, %s new",
             len(sources),
             len(listed_playlists),
             len(new_sources),
@@ -252,7 +263,9 @@ class PlaylistManager:
         self._playlists = playlists
         self._source_playlists = snapshot
         self.logger.debug(
-            "Discovered %s playlists and removed %s", len(new_sources), len(removed_ids)
+            "Updated Browse playlist collection: %s added, %s removed",
+            len(new_sources),
+            len(removed_ids),
         )
         return listed_playlists
 
@@ -276,12 +289,6 @@ class PlaylistManager:
     async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
         """Persist and publish one replacement, leaving every other playlist untouched."""
         playlist_id = playlist.source.playlist_id
-        self.logger.debug(
-            "Refreshing playlist %s (recordings loaded=%s, expires_at=%s)",
-            playlist_id,
-            playlist.source.tracks is not None,
-            playlist.source.expires_at,
-        )
         source = await self.provider.api.get_playlist(playlist_id, include_tracks=True)
         if source.playlist_id != playlist_id or not self._is_enabled_playlist(source):
             raise InvalidDataError("Unexpected playlist metadata returned by ListenBrainz")
@@ -299,10 +306,11 @@ class PlaylistManager:
         self._playlists[playlist_id] = refreshed_playlist
         self._source_playlists = snapshot
         self.logger.debug(
-            "Persisted and published playlist %s: %s recordings, expires_at=%s",
+            "Persisted and published playlist %s: %s recordings (expires_at=%s, last_modified_at=%s)",
             playlist_id,
             len(refreshed_playlist.tracks),
             source.expires_at,
+            source.last_modified_at,
         )
 
     async def browse(self, path: str) -> list[Playlist]:

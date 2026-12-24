@@ -26,9 +26,10 @@ Choose which playlists appear in the plugin's settings:
 | --- | --- | --- |
 | **Jams and explorations** | Daily Jams, Weekly Jams and Weekly Exploration | On |
 | **Yearly playlists** | Top Discoveries and Top Missed Recordings for each available year | Off |
+| **Your public playlists** | Public playlists owned by your configured ListenBrainz user | Off |
 
-Only playlists already generated for your ListenBrainz account are shown, including Daily Jams
-when available.
+Generated playlists only appear once ListenBrainz has made them for your account. The plugin
+does not fetch private playlists.
 
 Disabled categories are hidden, including cached editions, and their tracks are not fetched.
 Saving playlist settings queues a refresh as soon as the plugin reloads, unless its refresh task
@@ -38,6 +39,10 @@ The plugin checks for new playlists every six hours. **Keep old playlists** is o
 default, so playlists that ListenBrainz no longer lists are removed from Browse and the cache on
 the next successful check. Turn it on to keep those cached playlists without refreshing their
 tracks. All enabled playlists still listed by ListenBrainz remain visible.
+
+For your public playlists, the plugin reuses cached tracks when ListenBrainz reports the same
+last-modified timestamp and fetches the playlist again if the timestamp changes or is missing.
+Yearly playlists are not expected to change, so the plugin reuses their tracks once fetched.
 
 ## Library playlists and automations
 
