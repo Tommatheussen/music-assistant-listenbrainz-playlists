@@ -1,25 +1,27 @@
 """Network-free tests of the ListenBrainz playlist client."""
 
 import json
+import sys
 from collections.abc import Iterator
 from pathlib import Path
+from runpy import run_path
+from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
-from aiohttp import ClientResponseError
+from aiohttp import ClientResponseError, ClientTimeout
 from music_assistant_models.errors import InvalidDataError, RetriesExhausted
 
+from listenbrainz_playlists import api_client
 from listenbrainz_playlists.api_client import ListenBrainzPlaylistsClient
 from listenbrainz_playlists.api_models import ListenBrainzPlaylist
 from music_assistant.constants import MASS_USER_AGENT
 from music_assistant.helpers.json import json_loads
 from music_assistant.helpers.throttle_retry import ThrottlerManager
-from music_assistant.providers.musicbrainz.listenbrainz import (
-    LB_BASE_URL,
-    REQUEST_TIMEOUT,
-    ListenBrainzClient,
-)
+
+NEW_CLIENT_MODULE = "music_assistant.providers.listenbrainz.client"
+OLD_CLIENT_MODULE = "music_assistant.providers.musicbrainz.listenbrainz"
 
 CAPTURED_RESPONSES = {
     name: json.loads(
@@ -30,15 +32,60 @@ CAPTURED_RESPONSES = {
 
 
 @pytest.fixture(autouse=True)
-def isolated_throttler() -> Iterator[None]:
-    """Keep test pacing/cooldown isolated while retaining inherited sharing."""
-    assert ListenBrainzPlaylistsClient.throttler is ListenBrainzClient.throttler
+def isolated_throttler() -> Iterator[ThrottlerManager]:
+    """Keep test pacing and cooldown isolated."""
+    original = ListenBrainzPlaylistsClient.throttler
     with patch.object(
-        ListenBrainzClient,
+        ListenBrainzPlaylistsClient,
         "throttler",
         ThrottlerManager(rate_limit=100, period=1, retry_attempts=1),
     ):
-        yield
+        yield original
+
+
+def load_playlist_client() -> type[ListenBrainzPlaylistsClient]:
+    """Load a fresh client class without reloading the provider used by other tests."""
+    assert api_client.__file__ is not None
+    namespace = run_path(api_client.__file__, run_name="listenbrainz_playlists._test_client")
+    client: type[ListenBrainzPlaylistsClient] = namespace["ListenBrainzPlaylistsClient"]
+    return client
+
+
+@pytest.mark.parametrize(
+    "available_modules",
+    [(), (OLD_CLIENT_MODULE,), (NEW_CLIENT_MODULE,), (NEW_CLIENT_MODULE, OLD_CLIENT_MODULE)],
+    ids=["neither", "old", "new", "both"],
+)
+def test_playlist_client_limiter_compatibility(
+    monkeypatch: pytest.MonkeyPatch, available_modules: tuple[str, ...]
+) -> None:
+    """Share the server limiter when present, otherwise share one across playlist clients."""
+    limiters = {}
+    for path in (NEW_CLIENT_MODULE, OLD_CLIENT_MODULE):
+        module = None
+        if path in available_modules:
+            limiters[path] = ThrottlerManager(rate_limit=1, period=1, retry_attempts=1)
+            module = ModuleType(path)
+            module.__dict__["ListenBrainzClient"] = SimpleNamespace(throttler=limiters[path])
+        monkeypatch.setitem(sys.modules, path, module)
+
+    client = load_playlist_client()
+    first, second = client(MagicMock()), client(MagicMock())
+    assert isinstance(first.throttler, ThrottlerManager)
+    assert first.throttler is second.throttler
+    if available_modules:
+        assert first.throttler is limiters[available_modules[0]]
+
+
+def test_playlist_client_preserves_core_import_errors() -> None:
+    """Do not silently replace the limiter when a core client has a broken dependency."""
+    error = ModuleNotFoundError(name="synthetic_missing_dependency")
+    with (
+        patch("importlib.import_module", side_effect=error),
+        pytest.raises(ModuleNotFoundError) as raised,
+    ):
+        load_playlist_client()
+    assert raised.value is error
 
 
 def response_context(payload: Any) -> MagicMock:
@@ -71,9 +118,9 @@ async def test_get_playlist() -> None:
     assert result.tracks == ()
 
     mass.http_session.get.assert_called_once_with(
-        f"{LB_BASE_URL}/playlist/{playlist_id}",
+        f"https://api.listenbrainz.org/1/playlist/{playlist_id}",
         headers={"User-Agent": MASS_USER_AGENT},
-        timeout=REQUEST_TIMEOUT,
+        timeout=ClientTimeout(total=15),
     )
     response = context.__aenter__.return_value
     response.raise_for_status.assert_called_once_with()
@@ -168,11 +215,22 @@ async def test_playlist_http_error() -> None:
 
 
 @pytest.mark.parametrize("playlist_first", [True, False])
-async def test_rate_limit_is_shared(*, playlist_first: bool) -> None:
+async def test_rate_limit_is_shared(
+    isolated_throttler: ThrottlerManager, *, playlist_first: bool
+) -> None:
     """A 429 from either client prevents the other client sending an HTTP request."""
+    core_module = sys.modules.get(NEW_CLIENT_MODULE) or sys.modules.get(OLD_CLIENT_MODULE)
+    if core_module is None:
+        pytest.skip("This server has no ListenBrainz popularity client")
+    core_client = core_module.__dict__["ListenBrainzClient"]
+    assert core_client.throttler is isolated_throttler
     playlist_mass, core_mass = MagicMock(), MagicMock()
     playlists = ListenBrainzPlaylistsClient(playlist_mass)
-    core = ListenBrainzClient(core_mass)
+    core = (
+        core_client(core_mass, "synthetic-token")
+        if core_module.__name__ == NEW_CLIENT_MODULE
+        else core_client(core_mass)
+    )
     context = response_context({})
     response = context.__aenter__.return_value
     response.status = 429
@@ -185,10 +243,11 @@ async def test_rate_limit_is_shared(*, playlist_first: bool) -> None:
     first_request = playlists.get_playlist if playlist_first else core_request
     second_request = core_request if playlist_first else playlists.get_playlist
     item_id = "00000000-0000-4000-8000-000000000001"
-    with pytest.raises(RetriesExhausted):
-        await first_request(item_id)
-    with pytest.raises(RetriesExhausted):
-        await second_request(item_id)
+    with patch.object(core_client, "throttler", playlists.throttler):
+        with pytest.raises(RetriesExhausted):
+            await first_request(item_id)
+        with pytest.raises(RetriesExhausted):
+            await second_request(item_id)
 
     first_mass.http_session.get.assert_called_once()
     second_mass.http_session.get.assert_not_called()
