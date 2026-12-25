@@ -1,26 +1,57 @@
-"""Read-only playlist endpoints extending Music Assistant's ListenBrainz client."""
+"""Read-only ListenBrainz playlist endpoints."""
 
 from __future__ import annotations
 
-from typing import Any
+import logging
+from importlib import import_module
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote
 
+from aiohttp import ClientTimeout
 from music_assistant_models.errors import InvalidDataError, RateLimited
 
 from music_assistant.constants import MASS_USER_AGENT
 from music_assistant.helpers.json import json_loads
-from music_assistant.helpers.throttle_retry import parse_retry_after, throttle_with_retries
-from music_assistant.providers.musicbrainz.listenbrainz import (
-    LB_BASE_URL,
-    REQUEST_TIMEOUT,
-    ListenBrainzClient,
+from music_assistant.helpers.throttle_retry import (
+    ThrottlerManager,
+    parse_retry_after,
+    throttle_with_retries,
 )
 
 from .api_models import ListenBrainzPlaylist, ListenBrainzPlaylistPage
 
+if TYPE_CHECKING:
+    from music_assistant.mass import MusicAssistant
 
-class ListenBrainzPlaylistsClient(ListenBrainzClient):
-    """Fetch public playlists using the core client's shared session and throttler."""
+LB_BASE_URL = "https://api.listenbrainz.org/1"
+REQUEST_TIMEOUT = ClientTimeout(total=15)
+
+
+def _get_throttler() -> ThrottlerManager:
+    """Share the server's popularity limiter even when its provider is not loaded."""
+    for path in (
+        "music_assistant.providers.listenbrainz.client",
+        "music_assistant.providers.musicbrainz.listenbrainz",
+    ):
+        try:
+            module = import_module(path)
+        except ModuleNotFoundError as err:
+            if err.name and (path == err.name or path.startswith(f"{err.name}.")):
+                continue
+            raise
+        return cast("ThrottlerManager", module.ListenBrainzClient.throttler)
+    return ThrottlerManager(rate_limit=1, period=1, retry_attempts=1)
+
+
+class ListenBrainzPlaylistsClient:
+    """Fetch public playlists without a ListenBrainz token."""
+
+    throttler = _get_throttler()
+
+    def __init__(self, mass: MusicAssistant) -> None:
+        """Initialize the client with Music Assistant's HTTP session."""
+        self.mass = mass
+        self.logger = logging.getLogger(__name__)
 
     async def get_createdfor_playlists(self, username: str) -> list[ListenBrainzPlaylist]:
         """
@@ -71,7 +102,7 @@ class ListenBrainzPlaylistsClient(ListenBrainzClient):
 
     @throttle_with_retries
     async def _get_data(self, endpoint: str) -> Any:
-        """Fetch JSON, sharing pacing and rate-limit cooldown with the core client."""
+        """Fetch JSON using the shared ListenBrainz throttle and cooldown."""
         async with self.mass.http_session.get(
             f"{LB_BASE_URL}/{endpoint}",
             headers={"User-Agent": MASS_USER_AGENT},
