@@ -28,7 +28,16 @@ REQUEST_TIMEOUT = ClientTimeout(total=15)
 
 
 def _get_throttler() -> ThrottlerManager:
-    """Share the server's popularity limiter even when its provider is not loaded."""
+    """
+    Share the server's popularity limiter even when its provider is not loaded.
+
+    - Dev builds with server PR #9379 (e.g. 2.12.0.dev2026122503) use ``listenbrainz.client``.
+    - Releases such as 2.11.2 and 2.12.0b2 use ``musicbrainz.listenbrainz``.
+    - The 2.11.3 backport (server PR #9378) removes the old module without adding the new one,
+      so all playlist instances share a local limiter instead.
+
+    Check which module is present rather than comparing version strings.
+    """
     for path in (
         "music_assistant.providers.listenbrainz.client",
         "music_assistant.providers.musicbrainz.listenbrainz",
