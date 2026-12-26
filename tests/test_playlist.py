@@ -8,28 +8,42 @@ from typing import cast
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
+from aiohttp import ClientResponseError, ContentTypeError
 from music_assistant_models.config_entries import CoreConfig, ProviderConfig
 from music_assistant_models.enums import ExternalID, ImageType, ProviderType
-from music_assistant_models.errors import InvalidDataError, MediaNotFoundError
+from music_assistant_models.errors import (
+    InvalidDataError,
+    InvalidToken,
+    MediaNotFoundError,
+    RateLimited,
+)
 from music_assistant_models.media_items import MediaItemImage, ProviderMapping, Track
 from music_assistant_models.provider import ProviderManifest
 
 from listenbrainz_playlists import ListenBrainzPlaylistsProvider
+from listenbrainz_playlists.api_client import ListenBrainzPlaylistsClient
 from listenbrainz_playlists.api_models import (
     ListenBrainzPlaylist,
     ListenBrainzTrack,
 )
 from listenbrainz_playlists.config import PlaylistOptions
-from listenbrainz_playlists.const import CACHE_KEY, CACHE_RETENTION, TRACK_EXTENSION
+from listenbrainz_playlists.const import (
+    CACHE_KEY,
+    CACHE_RETENTION,
+    PLAYLIST_EXTENSION,
+    TRACK_EXTENSION,
+)
 from listenbrainz_playlists.playlist import (
     ListenBrainzPlaylistCollection,
     PlaylistManager,
 )
 from music_assistant.controllers.cache import CacheController
 from music_assistant.controllers.music.media.tracks import TracksController
+from music_assistant.helpers.throttle_retry import ThrottlerManager
 from music_assistant.mass import MusicAssistant
 from music_assistant.providers.musicbrainz import MusicbrainzProvider
 from music_assistant.providers.musicbrainz.api_client import MusicBrainzAPIClient
+from tests.helpers import response_context
 
 
 def source_playlist() -> ListenBrainzPlaylist:
@@ -734,7 +748,7 @@ async def test_invalid_cached_snapshot(manager: tuple[PlaylistManager, MagicMock
     provider.logger.warning.assert_called_once()
 
 
-@pytest.mark.parametrize("failure_stage", ["fetch", "persist", "missing_tracks"])
+@pytest.mark.parametrize("failure_stage", ["fetch", "persist"])
 async def test_refresh_failure_keeps_published_playlist(
     manager: tuple[PlaylistManager, MagicMock], failure_stage: str
 ) -> None:
@@ -752,17 +766,14 @@ async def test_refresh_failure_keeps_published_playlist(
     await playlists.initialize()
     original = await playlists.get_playlist(source_playlist().playlist_id)
     provider.api.get_playlist.return_value = replace(
-        source_playlist(),
-        title="Synthetic replacement",
-        tracks=None if failure_stage == "missing_tracks" else (),
+        source_playlist(), title="Synthetic replacement", tracks=()
     )
     if failure_stage == "fetch":
         provider.api.get_playlist.side_effect = TimeoutError
     elif failure_stage == "persist":
         provider.mass.cache.set.side_effect = TimeoutError
 
-    expected_error = InvalidDataError if failure_stage == "missing_tracks" else TimeoutError
-    with pytest.raises(expected_error):
+    with pytest.raises(TimeoutError):
         await playlists.refresh()
 
     assert await playlists.get_playlist(original.item_id) is original
@@ -779,16 +790,85 @@ async def test_refresh_failure_keeps_published_playlist(
     assert (await playlists.get_playlist(original.item_id)).name == updated.title
 
 
-async def test_later_failure_preserves_completed_refresh(
-    manager: tuple[PlaylistManager, MagicMock],
+@pytest.mark.parametrize(
+    "failure", ["not-found", "missing-tracks", "malformed-recording", "non-json"]
+)
+async def test_bad_playlist_detail_does_not_block_other_playlists(
+    manager: tuple[PlaylistManager, MagicMock], failure: str
 ) -> None:
-    """Publish in listing order without reordering Browse or losing progress on failure."""
+    """Keep the failing playlist's snapshot while publishing the next playlist's tracks."""
+    playlists, provider = manager
+    recording = source_recording()
+    first = replace(source_playlist(), expires_at="1970-01-01T00:00:00+00:00", tracks=(recording,))
+    second = replace(source_playlist(), playlist_id="00000000-0000-4000-8000-000000000003")
+    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(first, second)
+    ).to_dict()
+    provider.api.get_createdfor_playlists.return_value = [first, second]
+    provider.api.get_playlist = ListenBrainzPlaylistsClient(provider.mass).get_playlist
+
+    first_payload: dict[str, object] = {
+        "identifier": f"https://listenbrainz.org/playlist/{first.playlist_id}",
+        "title": "Synthetic unusable replacement",
+        "creator": first.creator,
+        "extension": {
+            PLAYLIST_EXTENSION: {
+                "additional_metadata": {"algorithm_metadata": {"source_patch": first.source_patch}}
+            }
+        },
+    }
+    if failure == "malformed-recording":
+        first_payload["track"] = [{"title": "Synthetic recording without an identifier"}]
+    first_response = response_context({"playlist": first_payload})
+    if failure == "not-found":
+        response = first_response.__aenter__.return_value
+        response.status = 404
+        response.raise_for_status.side_effect = ClientResponseError(MagicMock(), (), status=404)
+    elif failure == "non-json":
+        first_response.__aenter__.return_value.json.side_effect = ContentTypeError(
+            MagicMock(), (), status=200, message="Synthetic unexpected content type: text/html"
+        )
+    recording_uri = f"https://musicbrainz.org/recording/{recording.recording_mbid}"
+    second_response = response_context(
+        {
+            "playlist": {
+                **first_payload,
+                "identifier": f"https://listenbrainz.org/playlist/{second.playlist_id}",
+                "title": "Synthetic refreshed playlist",
+                "track": [{"identifier": [recording_uri]}],
+            }
+        }
+    )
+    provider.mass.http_session.get.side_effect = [first_response, second_response]
+    await playlists.initialize()
+
+    with patch.object(
+        ListenBrainzPlaylistsClient, "throttler", ThrottlerManager(rate_limit=100, period=1)
+    ):
+        await playlists.refresh()
+
+    assert (await playlists.get_playlist(first.playlist_id)).name == first.title
+    assert (await playlists.get_playlist(second.playlist_id)).name == "Synthetic refreshed playlist"
+    (track,) = await playlists.get_playlist_tracks(second.playlist_id)
+    assert track.mbid == recording.recording_mbid
+    provider.mass.cache.set.assert_awaited_once()
+    saved = ListenBrainzPlaylistCollection.from_dict(provider.mass.cache.set.call_args.args[1])
+    assert saved.sources[0] == first
+    assert saved.sources[1].tracks is not None
+
+
+@pytest.mark.parametrize("error_type", [TimeoutError, InvalidToken, RateLimited, CancelledError])
+async def test_later_failure_preserves_completed_refresh(
+    manager: tuple[PlaylistManager, MagicMock], error_type: type[BaseException]
+) -> None:
+    """Stop on non-local failures without reordering Browse or losing completed updates."""
     playlists, provider = manager
     first = replace(source_playlist(), expires_at="1970-01-01T00:00:00+00:00")
     second = replace(first, playlist_id="00000000-0000-4000-8000-000000000002")
-    provider.api.get_createdfor_playlists.return_value = [first, second]
+    third = replace(first, playlist_id="00000000-0000-4000-8000-000000000003")
+    provider.api.get_createdfor_playlists.return_value = [first, second, third]
     provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
-        sources=(second, first)
+        sources=(second, first, third)
     ).to_dict()
     await playlists.initialize()
     replacement = replace(source_playlist(), title="Synthetic updated playlist", tracks=())
@@ -798,20 +878,25 @@ async def test_later_failure_preserves_completed_refresh(
         if playlist_id == first.playlist_id:
             return replacement
         assert (await playlists.get_playlist(first.playlist_id)).name == replacement.title
-        raise TimeoutError
+        raise error_type
 
     provider.api.get_playlist.side_effect = fetch
-    with pytest.raises(TimeoutError):
+    with pytest.raises(error_type):
         await playlists.refresh()
 
+    assert provider.api.get_playlist.await_args_list == [
+        call(first.playlist_id, include_tracks=True),
+        call(second.playlist_id, include_tracks=True),
+    ]
     assert (await playlists.get_playlist(first.playlist_id)).name == replacement.title
     assert (await playlists.get_playlist(second.playlist_id)).name == second.title
     provider.mass.cache.set.assert_awaited_once()
     saved = provider.mass.cache.set.call_args.args[1]["sources"]
-    assert [entry["title"] for entry in saved] == [second.title, replacement.title]
+    assert [entry["title"] for entry in saved] == [second.title, replacement.title, third.title]
     assert [item.item_id for item in await playlists.browse("synthetic-instance://")] == [
         second.playlist_id,
         first.playlist_id,
+        third.playlist_id,
     ]
     provider.api.get_createdfor_playlists.assert_awaited_once_with("synthetic-user")
 
