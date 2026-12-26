@@ -645,42 +645,63 @@ async def test_setup_loads_playlist_plugin() -> None:
 
 
 @pytest.mark.parametrize(
-    ("username", "token", "expected"),
+    ("username", "token", "expected_username", "remove_legacy_username"),
     [
-        ("synthetic-user", None, "synthetic-user"),
-        (None, "synthetic-token", "synthetic-token-owner"),
-        ("SYNTHETIC-TOKEN-OWNER", "synthetic-token", "synthetic-token-owner"),
+        ("synthetic-user", None, "synthetic-user", False),
+        (None, "synthetic-token", "synthetic-token-owner", False),
+        ("SYNTHETIC-TOKEN-OWNER", "synthetic-token", "synthetic-token-owner", True),
     ],
+    ids=["legacy-username-only", "token-only", "case-insensitive-match"],
 )
-async def test_username_or_token_setup(
-    username: str | None, token: str | None, expected: str
+async def test_initialize_account(
+    username: str | None,
+    token: str | None,
+    expected_username: str,
+    *,
+    remove_legacy_username: bool,
 ) -> None:
-    """Resolve one username from the token or retain username-only legacy support."""
+    """Resolve the account and report whether it supersedes a saved legacy username."""
     provider, mass = await create_provider()
     mass.config.get.return_value = {CONF_USERNAME: username, "user_token": token}
     client = MagicMock()
     client.validate_token = AsyncMock(return_value="synthetic-token-owner")
-    client.get_createdfor_playlists = AsyncMock(return_value=[])
     with patch(
         "listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client
     ) as factory:
-        await provider.handle_async_init()
+        result = await provider._initialize_account()  # noqa: SLF001 - exercise account setup alone
+
+    assert result is remove_legacy_username
     factory.assert_called_once_with(mass, token=token)
-    assert provider.username == expected
-    mass.cache.get.assert_awaited_once_with(
-        "playlist_metadata", provider="synthetic-instance", checksum=expected
-    )
-    client.get_createdfor_playlists.assert_awaited_once_with(expected)
+    assert provider.username == expected_username
     if token:
         client.validate_token.assert_awaited_once_with()
     else:
         client.validate_token.assert_not_awaited()
-    if username and token:
-        mass.config.remove.assert_called_once_with(
-            "providers/synthetic-instance/setup_data/username"
-        )
-    else:
-        mass.config.remove.assert_not_called()
+    mass.config.remove.assert_not_called()
+
+
+async def test_startup_uses_token_owner_and_removes_legacy_username() -> None:
+    """Initialize playlists for the token owner before removing the legacy username."""
+    provider, mass = await create_provider()
+    resolved_username = "synthetic-token-owner"
+    mass.config.get.return_value = {
+        CONF_USERNAME: resolved_username.upper(),
+        "user_token": "synthetic-token",
+    }
+    client = MagicMock()
+    client.validate_token = AsyncMock(return_value=resolved_username)
+    client.get_createdfor_playlists = AsyncMock(return_value=[])
+
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
+        await provider.handle_async_init()
+
+    mass.cache.get.assert_awaited_once_with(
+        CACHE_KEY, provider=provider.instance_id, checksum=resolved_username
+    )
+    client.get_createdfor_playlists.assert_awaited_once_with(resolved_username)
+    mass.config.remove.assert_called_once_with(
+        f"providers/{provider.instance_id}/setup_data/username"
+    )
 
 
 async def test_legacy_username_is_kept_when_initialization_fails() -> None:
