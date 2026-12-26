@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from http import HTTPStatus
 from importlib import import_module
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote
@@ -11,6 +12,7 @@ from aiohttp import ClientResponseError, ClientTimeout
 from music_assistant_models.errors import (
     InvalidDataError,
     InvalidToken,
+    MediaNotFoundError,
     RateLimited,
     ResourceTemporarilyUnavailable,
 )
@@ -144,8 +146,19 @@ class ListenBrainzPlaylistsClient:
         :param playlist_id: The ListenBrainz playlist MBID.
         :param include_tracks: Whether to decode recordings from the returned payload.
         """
-        result = await self._get_data(f"playlist/{quote(playlist_id, safe='')}")
-        return ListenBrainzPlaylist.from_jspf(result["playlist"], include_tracks=include_tracks)
+        try:
+            result = await self._get_data(f"playlist/{quote(playlist_id, safe='')}")
+            if not isinstance(result, dict) or not isinstance(
+                playlist := result.get("playlist"), dict
+            ):
+                raise InvalidDataError("Expected a ListenBrainz playlist response object")
+            return ListenBrainzPlaylist.from_jspf(playlist, include_tracks=include_tracks)
+        except ClientResponseError as err:
+            if err.status == HTTPStatus.NOT_FOUND:
+                raise MediaNotFoundError("ListenBrainz playlist not found") from err
+            raise
+        except ValueError as err:
+            raise InvalidDataError("Invalid ListenBrainz playlist details") from err
 
     @throttle_with_retries
     async def _get_data(self, endpoint: str) -> Any:

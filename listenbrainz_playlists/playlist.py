@@ -182,7 +182,8 @@ class PlaylistManager:
                     playlist.source.last_modified_at,
                     listed_source.last_modified_at,
                 )
-                await self._refresh_playlist(playlist)
+                if not await self._refresh_playlist(playlist):
+                    continue
                 refreshed += 1
                 if playlist.source.source_patch in JAMS_AND_EXPLORATIONS_PATCHES:
                     recording_ids.extend(
@@ -286,14 +287,24 @@ class PlaylistManager:
             source.playlist_id: source for source in sources if self._is_enabled_playlist(source)
         }
 
-    async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
-        """Persist and publish one replacement, leaving every other playlist untouched."""
+    async def _refresh_playlist(self, playlist: ManagedPlaylist) -> bool:
+        """Publish a replacement, or return False if this playlist's details can't be used."""
         playlist_id = playlist.source.playlist_id
-        source = await self.provider.api.get_playlist(playlist_id, include_tracks=True)
+        try:
+            source = await self.provider.api.get_playlist(playlist_id, include_tracks=True)
+        except (InvalidDataError, MediaNotFoundError) as err:
+            self.logger.warning("Skipping ListenBrainz playlist %s: %s", playlist_id, err)
+            return False
         if source.playlist_id != playlist_id or not self._is_enabled_playlist(source):
-            raise InvalidDataError("Unexpected playlist metadata returned by ListenBrainz")
+            self.logger.warning(
+                "Skipping ListenBrainz playlist %s: unexpected metadata", playlist_id
+            )
+            return False
         if source.tracks is None:
-            raise InvalidDataError("ListenBrainz playlist details did not include recordings")
+            self.logger.warning(
+                "Skipping ListenBrainz playlist %s: missing recordings", playlist_id
+            )
+            return False
         refreshed_playlist = self._build_playlist(source)
         assert self._source_playlists is not None
         snapshot = ListenBrainzPlaylistCollection(
@@ -312,6 +323,7 @@ class PlaylistManager:
             source.expires_at,
             source.last_modified_at,
         )
+        return True
 
     async def browse(self, path: str) -> list[Playlist]:
         """Return current playlist metadata without I/O."""
