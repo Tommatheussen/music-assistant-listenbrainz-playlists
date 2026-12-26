@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -107,11 +108,18 @@ class PlaylistManager:
         """Return the owning provider's logger."""
         return self.provider.logger
 
+    @property
+    def _cache_checksum(self) -> str:
+        """Never restore authenticated playlists under another credential identity."""
+        if self.provider.authenticated_username is None:
+            return self.provider.username
+        return json.dumps([self.provider.username, self.provider.authenticated_username])
+
     async def initialize(self) -> None:
         """Restore known playlists or discover them on a cache miss, without detail requests."""
         self.logger.debug("Loading cached playlist collection")
         cached = await self.provider.mass.cache.get(
-            CACHE_KEY, provider=self.provider.instance_id, checksum=self.provider.username
+            CACHE_KEY, provider=self.provider.instance_id, checksum=self._cache_checksum
         )
         if cached is not None:
             try:
@@ -153,12 +161,12 @@ class PlaylistManager:
     async def _store_source_playlist_snapshot(
         self, snapshot: ListenBrainzPlaylistCollection
     ) -> None:
-        """Persist known IDs and their current metadata under the configured username."""
+        """Persist known IDs and metadata under the target and authenticated usernames."""
         await self.provider.mass.cache.set(
             CACHE_KEY,
             snapshot.to_dict(),
             provider=self.provider.instance_id,
-            checksum=self.provider.username,
+            checksum=self._cache_checksum,
             expiration=CACHE_RETENTION,
         )
 

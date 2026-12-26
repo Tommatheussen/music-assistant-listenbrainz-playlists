@@ -9,8 +9,8 @@
       "description": "Toon je jaarlijkse Top Discoveries- en Top Missed Recordings-afspeellijsten."
     },
     "public_playlists": {
-      "label": "Je openbare afspeellijsten",
-      "description": "Toon en ververs openbare afspeellijsten van je ingestelde ListenBrainz-gebruiker."
+      "label": "Je afspeellijsten",
+      "description": "Toon en ververs afspeellijsten van je ingestelde ListenBrainz-gebruiker. Privéafspeellijsten vereisen het token van die gebruiker."
     },
     "keep_old_playlists": {
       "label": "Oude afspeellijsten bewaren",
@@ -20,14 +20,21 @@
       "label": "Afspeellijsten toevoegen aan de bibliotheek",
       "description": "Voeg wisselende dagelijkse en wekelijkse afspeellijsten toe met vaste ID's voor automatiseringen."
     },
+    "user_token": {
+      "label": "ListenBrainz-gebruikerstoken",
+      "description": "Voer je token van https://listenbrainz.org/settings/ in. Je ListenBrainz-gebruikersnaam wordt via het token opgehaald."
+    },
     "username": {
       "label": "ListenBrainz-gebruikersnaam",
-      "description": "Je ListenBrainz-gebruikersnaam (dezelfde als je MusicBrainz-gebruikersnaam). Een wachtwoord of API-token is niet nodig."
+      "description": "Oude configuratie met alleen een gebruikersnaam. Configureer de plugin opnieuw met een gebruikerstoken voor toegang tot privéafspeellijsten."
     }
   },
   "config_categories": {
     "playlist_selection": "Afspeellijstselectie",
     "general": "Algemeen"
+  },
+  "errors": {
+    "token_required": "Voer een ListenBrainz-gebruikerstoken in."
   },
   "manifest": {
     "name": "ListenBrainz Playlists",

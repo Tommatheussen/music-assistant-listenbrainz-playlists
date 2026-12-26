@@ -6,10 +6,12 @@ SUPPORTED_FEATURES = {
     ProviderFeature.BROWSE,
 }
 
+CONF_USER_TOKEN = "user_token"  # noqa: S105 - config key
 CONF_KEEP_OLD_PLAYLISTS = "keep_old_playlists"
 CONF_ADD_LIBRARY_PLAYLISTS = "add_library_playlists"
 CONF_JAMS_AND_EXPLORATIONS = "jams_and_explorations"
 CONF_YEARLY_PLAYLISTS = "yearly_playlists"
+# Keep the saved public-playlist option when expanding it to authenticated owned playlists.
 CONF_PUBLIC_PLAYLISTS = "public_playlists"
 
 DEFAULT_JAMS_AND_EXPLORATIONS = True

@@ -9,8 +9,8 @@
       "description": "Show your yearly Top Discoveries and Top Missed Recordings playlists."
     },
     "public_playlists": {
-      "label": "Your public playlists",
-      "description": "Show and refresh public playlists owned by your configured ListenBrainz user."
+      "label": "Your playlists",
+      "description": "Show and refresh playlists owned by your configured ListenBrainz user. Private playlists require that user's token."
     },
     "keep_old_playlists": {
       "label": "Keep old playlists",
@@ -20,14 +20,21 @@
       "label": "Add playlists to the library",
       "description": "Add rotating daily and weekly playlists with stable IDs for automations."
     },
+    "user_token": {
+      "label": "ListenBrainz user token",
+      "description": "Enter your token from https://listenbrainz.org/settings/. Your ListenBrainz username is obtained from the token."
+    },
     "username": {
       "label": "ListenBrainz username",
-      "description": "Your ListenBrainz username (the same as your MusicBrainz username). No password or API token is required."
+      "description": "Legacy username-only configuration. Reconfigure the plugin with a user token to access private playlists."
     }
   },
   "config_categories": {
     "playlist_selection": "Playlist selection",
     "general": "General"
+  },
+  "errors": {
+    "token_required": "Enter a ListenBrainz user token."
   },
   "manifest": {
     "name": "ListenBrainz Playlists",

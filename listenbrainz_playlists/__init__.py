@@ -1,4 +1,4 @@
-"""Browse ListenBrainz generated and user-owned public playlists in Music Assistant."""
+"""Browse ListenBrainz generated and user-owned playlists in Music Assistant."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from .const import (
     CONF_JAMS_AND_EXPLORATIONS,
     CONF_KEEP_OLD_PLAYLISTS,
     CONF_PUBLIC_PLAYLISTS,
+    CONF_USER_TOKEN,
     CONF_YEARLY_PLAYLISTS,
     DEFAULT_ADD_LIBRARY_PLAYLISTS,
     DEFAULT_JAMS_AND_EXPLORATIONS,
@@ -49,6 +50,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     """Expose provider-owned playlists with external-ID recording metadata."""
 
     username: str = ""
+    authenticated_username: str | None = None
     api: ListenBrainzPlaylistsClient
     playlists: PlaylistManager
     playlist_options: PlaylistOptions
@@ -101,12 +103,29 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         self.logger.debug("Initializing ListenBrainz playlists")
 
         username = self.get_setup_value(CONF_USERNAME)
-        if not isinstance(username, str) or not username.strip():
-            raise SetupFailedError("A ListenBrainz username is required")
-        self.username = username
+        token = self.get_setup_value(CONF_USER_TOKEN)
+        if username is not None and not isinstance(username, str):
+            raise SetupFailedError("A ListenBrainz username must be text")
+        if token is not None and not isinstance(token, str):
+            raise SetupFailedError("A ListenBrainz token must be text")
+        username = username if username and username.strip() else None
+        token = token if token and token.strip() else None
+        if not username and not token:
+            raise SetupFailedError(
+                "A ListenBrainz user token is required",
+                translation_key="token_required",
+                translation_owner="provider.listenbrainz_playlists",
+            )
 
-        self.api = ListenBrainzPlaylistsClient(self.mass)
+        self.api = ListenBrainzPlaylistsClient(self.mass, token=token)
         self.api.logger = self.logger
+        self.authenticated_username = await self.api.validate_token() if token else None
+        self.username = self.authenticated_username or username or ""
+        if not token:
+            self.logger.warning(
+                "Username-only configuration is deprecated and only provides public playlists. "
+                "Reconfigure this plugin with your ListenBrainz user token to access private playlists."
+            )
 
         self.playlist_options = PlaylistOptions(
             jams_and_explorations=self.get_config_value(
