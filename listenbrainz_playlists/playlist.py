@@ -227,7 +227,7 @@ class PlaylistManager:
     async def _discover_playlists(self) -> dict[str, ListenBrainzPlaylist]:
         """Reconcile membership and return current listing metadata by ID."""
         sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
-        if self.options.public_playlists:
+        if self.options.your_playlists:
             sources.extend(await self.provider.api.get_user_playlists(self.provider.username))
         listed_playlists = self._filter_playlists(sources)
         new_sources = {
@@ -272,7 +272,7 @@ class PlaylistManager:
     def _is_enabled_playlist(self, source: ListenBrainzPlaylist) -> bool:
         """Apply the same category selection to discovery, restore and detail responses."""
         if source.creator == self.provider.username:
-            return self.options.public_playlists
+            return self.options.your_playlists
         return (
             self.options.jams_and_explorations
             and source.source_patch in JAMS_AND_EXPLORATIONS_PATCHES

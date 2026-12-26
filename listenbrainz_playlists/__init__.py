@@ -18,14 +18,14 @@ from .const import (
     CONF_ADD_LIBRARY_PLAYLISTS,
     CONF_JAMS_AND_EXPLORATIONS,
     CONF_KEEP_OLD_PLAYLISTS,
-    CONF_PUBLIC_PLAYLISTS,
     CONF_USER_TOKEN,
     CONF_YEARLY_PLAYLISTS,
+    CONF_YOUR_PLAYLISTS,
     DEFAULT_ADD_LIBRARY_PLAYLISTS,
     DEFAULT_JAMS_AND_EXPLORATIONS,
     DEFAULT_KEEP_OLD_PLAYLISTS,
-    DEFAULT_PUBLIC_PLAYLISTS,
     DEFAULT_YEARLY_PLAYLISTS,
+    DEFAULT_YOUR_PLAYLISTS,
     SUPPORTED_FEATURES,
 )
 from .playlist import PlaylistManager
@@ -65,6 +65,12 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         """Return playlist category, retention and library options."""
         return (
             ConfigEntry(
+                key=CONF_YOUR_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=DEFAULT_YOUR_PLAYLISTS,
+                category="playlist_selection",
+            ),
+            ConfigEntry(
                 key=CONF_JAMS_AND_EXPLORATIONS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_JAMS_AND_EXPLORATIONS,
@@ -74,12 +80,6 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
                 key=CONF_YEARLY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_YEARLY_PLAYLISTS,
-                category="playlist_selection",
-            ),
-            ConfigEntry(
-                key=CONF_PUBLIC_PLAYLISTS,
-                type=ConfigEntryType.BOOLEAN,
-                default_value=DEFAULT_PUBLIC_PLAYLISTS,
                 category="playlist_selection",
             ),
             ConfigEntry(
@@ -133,14 +133,14 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
             )
 
         self.playlist_options = PlaylistOptions(
+            your_playlists=self.get_config_value(
+                CONF_YOUR_PLAYLISTS, default=DEFAULT_YOUR_PLAYLISTS
+            ),
             jams_and_explorations=self.get_config_value(
                 CONF_JAMS_AND_EXPLORATIONS, default=DEFAULT_JAMS_AND_EXPLORATIONS
             ),
             yearly_playlists=self.get_config_value(
                 CONF_YEARLY_PLAYLISTS, default=DEFAULT_YEARLY_PLAYLISTS
-            ),
-            public_playlists=self.get_config_value(
-                CONF_PUBLIC_PLAYLISTS, default=DEFAULT_PUBLIC_PLAYLISTS
             ),
             keep_old_playlists=self.get_config_value(
                 CONF_KEEP_OLD_PLAYLISTS, default=DEFAULT_KEEP_OLD_PLAYLISTS

@@ -11,7 +11,12 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from aiohttp import ClientResponseError, ClientTimeout
-from music_assistant_models.errors import InvalidDataError, RetriesExhausted
+from music_assistant_models.errors import (
+    InvalidDataError,
+    InvalidToken,
+    ResourceTemporarilyUnavailable,
+    RetriesExhausted,
+)
 
 from listenbrainz_playlists import api_client
 from listenbrainz_playlists.api_client import ListenBrainzPlaylistsClient
@@ -98,7 +103,8 @@ def response_context(payload: Any) -> MagicMock:
     return context
 
 
-async def test_get_playlist() -> None:
+@pytest.mark.parametrize("token", [None, "synthetic-token"])
+async def test_get_playlist(token: str | None) -> None:
     """Fetch and unwrap a playlist with its recording metadata."""
     mass = MagicMock()
     playlist_id = "00000000-0000-4000-8000-000000000001"
@@ -109,7 +115,7 @@ async def test_get_playlist() -> None:
     }
     context = response_context({"playlist": playlist})
     mass.http_session.get.return_value = context
-    client = ListenBrainzPlaylistsClient(mass)
+    client = ListenBrainzPlaylistsClient(mass, token=token)
 
     result = await client.get_playlist(playlist_id)
     assert isinstance(result, ListenBrainzPlaylist)
@@ -119,7 +125,10 @@ async def test_get_playlist() -> None:
 
     mass.http_session.get.assert_called_once_with(
         f"https://api.listenbrainz.org/1/playlist/{playlist_id}",
-        headers={"User-Agent": MASS_USER_AGENT},
+        headers={
+            "User-Agent": MASS_USER_AGENT,
+            **({"Authorization": f"Token {token}"} if token else {}),
+        },
         timeout=ClientTimeout(total=15),
     )
     response = context.__aenter__.return_value
@@ -146,7 +155,8 @@ async def test_get_playlist_metadata_only() -> None:
 
 
 @pytest.mark.parametrize("count", [1, 25])
-async def test_createdfor_pagination(count: int) -> None:
+@pytest.mark.parametrize("owned", [False, True])
+async def test_playlist_listing_pagination(count: int, *, owned: bool) -> None:
     """Follow response offsets and allow a page size greater than the total."""
     client = ListenBrainzPlaylistsClient(MagicMock())
     first = {
@@ -172,11 +182,13 @@ async def test_createdfor_pagination(count: int) -> None:
         patch.object(client, "_get_data", new_callable=AsyncMock, side_effect=pages) as get_data,
         patch.object(client.logger, "debug") as debug,
     ):
-        playlists = await client.get_createdfor_playlists("synthetic user")
+        listing = client.get_user_playlists if owned else client.get_createdfor_playlists
+        playlists = await listing("synthetic user")
 
-    expected_calls = [call("user/synthetic%20user/playlists/createdfor")]
+    endpoint = "user/synthetic%20user/playlists" + ("" if owned else "/createdfor")
+    expected_calls = [call(endpoint)]
     if count == 1:
-        expected_calls.append(call("user/synthetic%20user/playlists/createdfor?offset=1"))
+        expected_calls.append(call(f"{endpoint}?offset=1"))
     assert get_data.await_args_list == expected_calls
     expected = [first, second] if count == 1 else [first]
     assert [playlist.title for playlist in playlists] == [raw["title"] for raw in expected]
@@ -301,3 +313,52 @@ async def test_captured_api_response(fixture_name: str) -> None:
         assert playlist.source_patch == metadata["algorithm_metadata"]["source_patch"]
         assert playlist.expires_at == metadata.get("expires_at")
     mass.http_session.get.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    [
+        ({"valid": True, "user_name": "synthetic-token-owner"}, None),
+        ({"valid": False}, InvalidToken),
+        ({"valid": True}, InvalidDataError),
+        ({"valid": "true", "user_name": "synthetic-token-owner"}, InvalidDataError),
+    ],
+)
+async def test_validate_token(payload: Any, error: type[Exception] | None) -> None:
+    """Validate the credential through the shared transport and return its owner."""
+    mass = MagicMock()
+    mass.http_session.get.return_value = response_context(payload)
+    client = ListenBrainzPlaylistsClient(mass, token="synthetic-token")  # noqa: S106 - synthetic
+    if error is not None:
+        with pytest.raises(error):
+            await client.validate_token()
+    else:
+        assert await client.validate_token() == "synthetic-token-owner"
+    mass.http_session.get.assert_called_once_with(
+        "https://api.listenbrainz.org/1/validate-token",
+        headers={"User-Agent": MASS_USER_AGENT, "Authorization": "Token synthetic-token"},
+        timeout=ClientTimeout(total=15),
+    )
+
+
+@pytest.mark.parametrize("status", [401, 503])
+async def test_token_validation_http_failure(status: int) -> None:
+    """Keep server outages retryable without reclassifying authentication HTTP errors."""
+    mass = MagicMock()
+    context = response_context({})
+    response = context.__aenter__.return_value
+    response.status = status
+    response.raise_for_status.side_effect = ClientResponseError(MagicMock(), (), status=status)
+    mass.http_session.get.return_value = context
+    client = ListenBrainzPlaylistsClient(mass)
+    with pytest.raises(ResourceTemporarilyUnavailable if status == 503 else ClientResponseError):
+        await client.validate_token()
+    response.json.assert_not_awaited()
+
+
+async def test_token_validation_timeout() -> None:
+    """A validation timeout must allow startup recovery rather than disabling the instance."""
+    mass = MagicMock()
+    mass.http_session.get.side_effect = TimeoutError
+    with pytest.raises(ResourceTemporarilyUnavailable):
+        await ListenBrainzPlaylistsClient(mass).validate_token()

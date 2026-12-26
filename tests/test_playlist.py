@@ -76,7 +76,7 @@ def manager() -> tuple[PlaylistManager, MagicMock]:
     options = PlaylistOptions(
         jams_and_explorations=True,
         yearly_playlists=False,
-        public_playlists=False,
+        your_playlists=False,
         keep_old_playlists=False,
         add_library_playlists=False,
     )
@@ -153,7 +153,7 @@ async def test_public_playlist_uses_listing_version(
     """Reuse a fetched public playlist only when the current listing confirms its version."""
     playlists, provider = manager
     playlists = PlaylistManager(
-        provider, replace(playlists.options, jams_and_explorations=False, public_playlists=True)
+        provider, replace(playlists.options, jams_and_explorations=False, your_playlists=True)
     )
     cached = replace(
         source_playlist(),
@@ -940,6 +940,7 @@ async def test_sqlite_reopen_and_username_isolation(
         provider.api.get_playlist.assert_not_awaited()
         provider.api.get_createdfor_playlists.reset_mock()
 
+        provider.api.get_createdfor_playlists.return_value = []
         provider.username = "synthetic-other-user"
         other_user = PlaylistManager(
             cast("ListenBrainzPlaylistsProvider", provider), playlists.options

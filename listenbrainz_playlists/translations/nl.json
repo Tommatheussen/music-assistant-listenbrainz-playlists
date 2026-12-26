@@ -8,7 +8,7 @@
       "label": "Jaarlijkse afspeellijsten",
       "description": "Toon je jaarlijkse Top Discoveries- en Top Missed Recordings-afspeellijsten."
     },
-    "public_playlists": {
+    "your_playlists": {
       "label": "Je afspeellijsten",
       "description": "Toon en ververs afspeellijsten van je ingestelde ListenBrainz-gebruiker. Privéafspeellijsten vereisen het token van die gebruiker."
     },
@@ -17,8 +17,8 @@
       "description": "Bewaar afspeellijsten die ListenBrainz niet meer toont. Schakel dit uit om ze bij de volgende geslaagde verversing uit Music Assistant te verwijderen."
     },
     "add_library_playlists": {
-      "label": "Afspeellijsten toevoegen aan de bibliotheek",
-      "description": "Voeg wisselende dagelijkse en wekelijkse afspeellijsten toe met vaste ID's voor automatiseringen."
+      "label": "Jams en ontdekkingen toevoegen aan de bibliotheek",
+      "description": "Voeg wisselende jams- en ontdekkingsafspeellijsten toe met vaste ID's voor automatiseringen."
     },
     "user_token": {
       "label": "ListenBrainz-gebruikerstoken",

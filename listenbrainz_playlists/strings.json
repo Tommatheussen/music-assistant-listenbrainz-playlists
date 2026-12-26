@@ -8,7 +8,7 @@
       "label": "Yearly playlists",
       "description": "Show your yearly Top Discoveries and Top Missed Recordings playlists."
     },
-    "public_playlists": {
+    "your_playlists": {
       "label": "Your playlists",
       "description": "Show and refresh playlists owned by your configured ListenBrainz user. Private playlists require that user's token."
     },
@@ -17,8 +17,8 @@
       "description": "Keep cached playlists that ListenBrainz no longer lists. Turn this off to remove them from Music Assistant on the next successful refresh."
     },
     "add_library_playlists": {
-      "label": "Add playlists to the library",
-      "description": "Add rotating daily and weekly playlists with stable IDs for automations."
+      "label": "Add jams and explorations to the library",
+      "description": "Add rotating jams and exploration playlists to the library, with stable IDs for automations."
     },
     "user_token": {
       "label": "ListenBrainz user token",
