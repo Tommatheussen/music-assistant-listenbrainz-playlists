@@ -50,7 +50,6 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     """Expose provider-owned playlists with external-ID recording metadata."""
 
     username: str = ""
-    authenticated_username: str | None = None
     api: ListenBrainzPlaylistsClient
     playlists: PlaylistManager
     playlist_options: PlaylistOptions
@@ -119,8 +118,14 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
 
         self.api = ListenBrainzPlaylistsClient(self.mass, token=token)
         self.api.logger = self.logger
-        self.authenticated_username = await self.api.validate_token() if token else None
-        self.username = self.authenticated_username or username or ""
+        token_username = await self.api.validate_token() if token else None
+        if username and token_username and username.lower() != token_username.lower():
+            raise SetupFailedError(
+                "ListenBrainz token belongs to a different user",
+                translation_key="username_mismatch",
+                translation_owner="provider.listenbrainz_playlists",
+            )
+        self.username = token_username or username or ""
         if not token:
             self.logger.warning(
                 "Username-only configuration is deprecated and only provides public playlists. "

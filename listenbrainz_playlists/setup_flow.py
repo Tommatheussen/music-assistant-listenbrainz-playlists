@@ -20,6 +20,7 @@ async def run_setup(session: SetupSession) -> None:
     """Collect a token, validating it when the provider loads."""
     setup_data = dict(session.context.setup_data)
     errors: dict[str, str | SetupFlowError] | None = None
+    show_username = False
     while True:
         submitted = await session.form(
             [
@@ -27,7 +28,7 @@ async def run_setup(session: SetupSession) -> None:
                     key=CONF_USERNAME,
                     type=ConfigEntryType.STRING,
                     required=False,
-                    hidden=True,
+                    hidden=not show_username,
                     value=setup_data.get(CONF_USERNAME),
                     validate=lambda value: value is None or isinstance(value, str),
                 ),
@@ -48,5 +49,7 @@ async def run_setup(session: SetupSession) -> None:
             await session.finish(setup_data)
         except SetupFlowError as err:
             errors = {"base": err}
+            if err.translation_key == "username_mismatch":
+                show_username = True
         else:
             return

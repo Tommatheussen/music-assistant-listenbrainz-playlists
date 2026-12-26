@@ -25,8 +25,8 @@
       "description": "Voer je token van https://listenbrainz.org/settings/ in. Je ListenBrainz-gebruikersnaam wordt via het token opgehaald."
     },
     "username": {
-      "label": "ListenBrainz-gebruikersnaam",
-      "description": "Oude configuratie met alleen een gebruikersnaam. Configureer de plugin opnieuw met een gebruikerstoken voor toegang tot privéafspeellijsten."
+      "label": "Oude ListenBrainz-gebruikersnaam",
+      "description": "Alleen gebruikt door oudere configuraties. Wis deze waarde om een token van een ander ListenBrainz-account te gebruiken."
     }
   },
   "config_categories": {
@@ -34,7 +34,8 @@
     "general": "Algemeen"
   },
   "errors": {
-    "token_required": "Voer een ListenBrainz-gebruikerstoken in."
+    "token_required": "Voer een ListenBrainz-gebruikerstoken in.",
+    "username_mismatch": "Het token hoort bij een ander account dan de opgeslagen gebruikersnaam. Voer een token voor het bestaande account in, of wis de oude gebruikersnaam om het account van het token te gebruiken."
   },
   "manifest": {
     "name": "ListenBrainz Playlists",

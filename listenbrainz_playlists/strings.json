@@ -25,8 +25,8 @@
       "description": "Enter your token from https://listenbrainz.org/settings/. Your ListenBrainz username is obtained from the token."
     },
     "username": {
-      "label": "ListenBrainz username",
-      "description": "Legacy username-only configuration. Reconfigure the plugin with a user token to access private playlists."
+      "label": "Legacy ListenBrainz username",
+      "description": "Only used by older configurations. Clear this value to use a token belonging to a different ListenBrainz account."
     }
   },
   "config_categories": {
@@ -34,7 +34,8 @@
     "general": "General"
   },
   "errors": {
-    "token_required": "Enter a ListenBrainz user token."
+    "token_required": "Enter a ListenBrainz user token.",
+    "username_mismatch": "The token belongs to a different account than the saved username. Enter a token for the existing account, or clear the legacy username field to use the token's account."
   },
   "manifest": {
     "name": "ListenBrainz Playlists",
