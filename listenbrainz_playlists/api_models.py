@@ -173,7 +173,7 @@ def _pagination_integer(raw: dict[str, Any], field: str) -> int:
 
 @dataclass(frozen=True, kw_only=True)
 class ListenBrainzPlaylistPage:
-    """One metadata page returned by the created-for playlist endpoint."""
+    """One metadata page returned by a user playlist listing endpoint."""
 
     playlists: tuple[ListenBrainzPlaylist, ...]
     count: int

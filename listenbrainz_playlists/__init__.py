@@ -1,4 +1,4 @@
-"""Browse ListenBrainz generated playlists in Music Assistant."""
+"""Browse ListenBrainz generated and user-owned public playlists in Music Assistant."""
 
 from __future__ import annotations
 
@@ -18,10 +18,12 @@ from .const import (
     CONF_ADD_LIBRARY_PLAYLISTS,
     CONF_JAMS_AND_EXPLORATIONS,
     CONF_KEEP_OLD_PLAYLISTS,
+    CONF_PUBLIC_PLAYLISTS,
     CONF_YEARLY_PLAYLISTS,
     DEFAULT_ADD_LIBRARY_PLAYLISTS,
     DEFAULT_JAMS_AND_EXPLORATIONS,
     DEFAULT_KEEP_OLD_PLAYLISTS,
+    DEFAULT_PUBLIC_PLAYLISTS,
     DEFAULT_YEARLY_PLAYLISTS,
     SUPPORTED_FEATURES,
 )
@@ -74,6 +76,12 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
                 category="playlist_selection",
             ),
             ConfigEntry(
+                key=CONF_PUBLIC_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=DEFAULT_PUBLIC_PLAYLISTS,
+                category="playlist_selection",
+            ),
+            ConfigEntry(
                 key=CONF_ADD_LIBRARY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_ADD_LIBRARY_PLAYLISTS,
@@ -107,6 +115,9 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
             yearly_playlists=self.get_config_value(
                 CONF_YEARLY_PLAYLISTS, default=DEFAULT_YEARLY_PLAYLISTS
             ),
+            public_playlists=self.get_config_value(
+                CONF_PUBLIC_PLAYLISTS, default=DEFAULT_PUBLIC_PLAYLISTS
+            ),
             keep_old_playlists=self.get_config_value(
                 CONF_KEEP_OLD_PLAYLISTS, default=DEFAULT_KEEP_OLD_PLAYLISTS
             ),
@@ -120,14 +131,16 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     async def loaded_in_mass(self) -> None:
         """Register managed refreshes and add library playlist references if enabled."""
         task_id = f"refresh_{self.instance_id}"
-        self.logger.debug("Registering playlist refresh task %s (every 6 hours)", task_id)
-        self.mass.tasks.register_scheduled_task(
+        self.logger.debug("Registering playlist refresh task %s", task_id)
+        task = self.mass.tasks.register_scheduled_task(
             task_id=task_id,
             name="Refresh ListenBrainz playlists",
             handler=self.playlists.refresh,
             schedule=TaskSchedule.hourly(every=6),
-            initial_delay=10,
         )
+        # Config changes reload the provider; a recent task run must not delay discovery.
+        if task.schedule is not None and task.schedule.enabled:
+            self.mass.tasks.run_task(task_id)
         if self.playlist_options.add_library_playlists:
             await self.playlists.ensure_library_references()
 
@@ -135,7 +148,7 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
     async def unload(self, is_removed: bool = False) -> None:
         """Unregister the refresh task and cancel its active work."""
         self.logger.debug("Unregistering playlist refresh task (removed=%s)", is_removed)
-        self.mass.tasks.unregister_scheduled_task(
+        await self.mass.tasks.unregister_scheduled_task_and_wait(
             f"refresh_{self.instance_id}",
             clear_persisted_state=is_removed,
         )

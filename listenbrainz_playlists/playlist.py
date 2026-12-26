@@ -67,13 +67,24 @@ class ManagedPlaylist:
     media_item: Playlist
     tracks: tuple[Track, ...]
 
-    @property
-    def needs_refresh(self) -> bool:
-        """Fetch missing recordings, otherwise refresh only after source expiration."""
+    def needs_refresh(self, listed_last_modified_at: str | None) -> bool:
+        """
+        Check whether recordings are missing, expired, or out of date.
+
+        :param listed_last_modified_at: Modification timestamp from the current listing.
+        """
         if self.source.tracks is None:
             return True
+        # Yearly playlists are not expected to change once generated.
+        if _is_yearly_source_patch(self.source.source_patch):
+            return False
+        if self.source.source_patch not in JAMS_AND_EXPLORATIONS_PATCHES:
+            return (
+                not listed_last_modified_at
+                or listed_last_modified_at != self.source.last_modified_at
+            )
         if not self.source.expires_at:
-            return not _is_yearly_source_patch(self.source.source_patch)
+            return True
         try:
             expiration = datetime.fromisoformat(self.source.expires_at)
         except ValueError:
@@ -95,13 +106,6 @@ class PlaylistManager:
     def logger(self) -> Logger:
         """Return the owning provider's logger."""
         return self.provider.logger
-
-    @property
-    def needs_refresh(self) -> bool:
-        """Report whether any known supported playlist has expired."""
-        return self._source_playlists is None or any(
-            playlist.needs_refresh for playlist in self._playlists.values()
-        )
 
     async def initialize(self) -> None:
         """Restore known playlists or discover them on a cache miss, without detail requests."""
@@ -130,7 +134,7 @@ class PlaylistManager:
         return {
             source.playlist_id: self._build_playlist(source)
             for source in snapshot.sources
-            if self._is_enabled_source_patch(source.source_patch)
+            if self._is_enabled_playlist(source)
         }
 
     def _build_playlist(self, source: ListenBrainzPlaylist) -> ManagedPlaylist:
@@ -161,15 +165,23 @@ class PlaylistManager:
     async def refresh(self) -> None:
         """Discover new playlists and refresh only playlists still listed by ListenBrainz."""
         self.logger.debug("Starting playlist refresh (%s known)", len(self._playlists))
-        listed_ids = await self._discover_playlists()
+        listed_playlists = await self._discover_playlists()
         refreshed = 0
         recording_ids: list[str] = []
-        for playlist_id, playlist in tuple(self._playlists.items()):
-            if playlist_id not in listed_ids:
-                self.logger.debug("Keeping unlisted playlist %s without refresh", playlist_id)
-            elif not playlist.needs_refresh:
-                self.logger.debug("Skipping fresh playlist %s", playlist_id)
+        for playlist_id, listed_source in listed_playlists.items():
+            playlist = self._playlists[playlist_id]
+            if not playlist.needs_refresh(listed_source.last_modified_at):
+                self.logger.debug("Reusing cached recordings for playlist %s", playlist_id)
             else:
+                self.logger.debug(
+                    "Fetching playlist %s (recordings loaded=%s, cached expires_at=%s, "
+                    "cached last_modified_at=%s, listed last_modified_at=%s)",
+                    playlist_id,
+                    playlist.source.tracks is not None,
+                    playlist.source.expires_at,
+                    playlist.source.last_modified_at,
+                    listed_source.last_modified_at,
+                )
                 await self._refresh_playlist(playlist)
                 refreshed += 1
                 if playlist.source.source_patch in JAMS_AND_EXPLORATIONS_PATCHES:
@@ -178,7 +190,9 @@ class PlaylistManager:
                     )
 
         self.logger.debug(
-            "Playlist refresh complete: %s refreshed, %s retained", refreshed, len(self._playlists)
+            "Playlist refresh complete: %s refreshed, %s available in Browse",
+            refreshed,
+            len(self._playlists),
         )
         await self._warm_musicbrainz_cache(recording_ids)
 
@@ -210,9 +224,11 @@ class PlaylistManager:
                 self.logger.debug("Stopping MusicBrainz cache warm-up: %s", type(err).__name__)
                 break
 
-    async def _discover_playlists(self) -> set[str]:
-        """Reconcile discovery and return the supported IDs currently listed."""
+    async def _discover_playlists(self) -> dict[str, ListenBrainzPlaylist]:
+        """Reconcile membership and return current listing metadata by ID."""
         sources = await self.provider.api.get_createdfor_playlists(self.provider.username)
+        if self.options.public_playlists:
+            sources.extend(await self.provider.api.get_user_playlists(self.provider.username))
         listed_playlists = self._filter_playlists(sources)
         new_sources = {
             playlist_id: source
@@ -220,7 +236,7 @@ class PlaylistManager:
             if playlist_id not in self._playlists
         }
         self.logger.debug(
-            "Playlist discovery: %s returned, %s supported, %s new",
+            "Playlist discovery: %s returned, %s enabled, %s new",
             len(sources),
             len(listed_playlists),
             len(new_sources),
@@ -229,7 +245,7 @@ class PlaylistManager:
             set() if self.options.keep_old_playlists else self._playlists.keys() - listed_playlists
         )
         if self._source_playlists is not None and not new_sources and not removed_ids:
-            return set(listed_playlists)
+            return listed_playlists
 
         playlists = {
             playlist_id: playlist
@@ -247,39 +263,34 @@ class PlaylistManager:
         self._playlists = playlists
         self._source_playlists = snapshot
         self.logger.debug(
-            "Discovered %s playlists and removed %s", len(new_sources), len(removed_ids)
+            "Updated Browse playlist collection: %s added, %s removed",
+            len(new_sources),
+            len(removed_ids),
         )
-        return set(listed_playlists)
+        return listed_playlists
 
-    def _is_enabled_source_patch(self, source_patch: str | None) -> bool:
+    def _is_enabled_playlist(self, source: ListenBrainzPlaylist) -> bool:
         """Apply the same category selection to discovery, restore and detail responses."""
+        if source.creator == self.provider.username:
+            return self.options.public_playlists
         return (
-            self.options.jams_and_explorations and source_patch in JAMS_AND_EXPLORATIONS_PATCHES
-        ) or (self.options.yearly_playlists and _is_yearly_source_patch(source_patch))
+            self.options.jams_and_explorations
+            and source.source_patch in JAMS_AND_EXPLORATIONS_PATCHES
+        ) or (self.options.yearly_playlists and _is_yearly_source_patch(source.source_patch))
 
     def _filter_playlists(
         self, sources: list[ListenBrainzPlaylist]
     ) -> dict[str, ListenBrainzPlaylist]:
         """Return matching playlists keyed by ID."""
         return {
-            source.playlist_id: source
-            for source in sources
-            if self._is_enabled_source_patch(source.source_patch)
+            source.playlist_id: source for source in sources if self._is_enabled_playlist(source)
         }
 
     async def _refresh_playlist(self, playlist: ManagedPlaylist) -> None:
         """Persist and publish one replacement, leaving every other playlist untouched."""
         playlist_id = playlist.source.playlist_id
-        self.logger.debug(
-            "Refreshing playlist %s (recordings loaded=%s, expires_at=%s)",
-            playlist_id,
-            playlist.source.tracks is not None,
-            playlist.source.expires_at,
-        )
         source = await self.provider.api.get_playlist(playlist_id, include_tracks=True)
-        if source.playlist_id != playlist_id or not self._is_enabled_source_patch(
-            source.source_patch
-        ):
+        if source.playlist_id != playlist_id or not self._is_enabled_playlist(source):
             raise InvalidDataError("Unexpected playlist metadata returned by ListenBrainz")
         if source.tracks is None:
             raise InvalidDataError("ListenBrainz playlist details did not include recordings")
@@ -295,10 +306,11 @@ class PlaylistManager:
         self._playlists[playlist_id] = refreshed_playlist
         self._source_playlists = snapshot
         self.logger.debug(
-            "Persisted and published playlist %s: %s recordings, expires_at=%s",
+            "Persisted and published playlist %s: %s recordings (expires_at=%s, last_modified_at=%s)",
             playlist_id,
             len(refreshed_playlist.tracks),
             source.expires_at,
+            source.last_modified_at,
         )
 
     async def browse(self, path: str) -> list[Playlist]:

@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from music_assistant_models.background_task import BackgroundTask, TaskSchedule
 from music_assistant_models.config_entries import ProviderConfig
 from music_assistant_models.enums import ConfigEntryType, ExternalID, ProviderFeature, ProviderType
 from music_assistant_models.errors import MediaNotFoundError
@@ -19,12 +20,11 @@ from listenbrainz_playlists.api_models import (
     ListenBrainzTrack,
 )
 from listenbrainz_playlists.config import PlaylistOptions
-from listenbrainz_playlists.playlist import ListenBrainzPlaylistCollection, PlaylistManager
+from listenbrainz_playlists.playlist import ListenBrainzPlaylistCollection
 from music_assistant.constants import CONF_USERNAME
 from music_assistant.controllers.music.controller import MusicController
 from music_assistant.controllers.music.media.artists import ArtistsController
 from music_assistant.controllers.player_queues.media_resolver import MediaResolver
-from music_assistant.controllers.tasks.helpers import get_task_schedule_delay
 from music_assistant.models.plugin import PluginProvider
 from tests import DOMAIN, REPOSITORY
 
@@ -52,6 +52,7 @@ async def create_provider() -> tuple[ListenBrainzPlaylistsProvider, MagicMock]:
     mass.config.decrypt_string.side_effect = lambda value: value
     mass.cache.get = AsyncMock(return_value=None)
     mass.cache.set = AsyncMock()
+    mass.tasks.unregister_scheduled_task_and_wait = AsyncMock(return_value=True)
     mass.music.tracks.get_item_by_external_id = AsyncMock(return_value=None)
     mass.get_provider.return_value = None
     mass.music.playlists.get_library_item_by_prov_id = AsyncMock(return_value=None)
@@ -189,13 +190,14 @@ async def test_two_instances_keep_separate_stable_library_playlists(
 
 
 async def test_config_sections() -> None:
-    """Group playlist selection separately from general behavior without adding config fields."""
+    """Group all playlist categories separately from general behavior."""
     provider, _ = await create_provider()
     entries = await provider.get_config_entries()
 
     assert [(entry.key, entry.category) for entry in entries] == [
         ("jams_and_explorations", "playlist_selection"),
         ("yearly_playlists", "playlist_selection"),
+        ("public_playlists", "playlist_selection"),
         ("add_library_playlists", "general"),
         ("keep_old_playlists", "general"),
     ]
@@ -216,6 +218,7 @@ async def test_playlist_options_are_shared_snapshot(*, saved: bool) -> None:
     defaults = {
         "jams_and_explorations": True,
         "yearly_playlists": False,
+        "public_playlists": False,
         "keep_old_playlists": False,
         "add_library_playlists": False,
     }
@@ -484,7 +487,7 @@ async def test_library_playlists_follow_new_sources(  # noqa: PLR0915
 
 @pytest.mark.parametrize("cached", [False, True])
 async def test_weekly_playlist_metadata(*, cached: bool) -> None:
-    """Restore before scheduling and keep reads metadata-only for cold and cached starts."""
+    """Make metadata available on load and queue refresh on both cold and cached starts."""
     provider, mass = await create_provider()
     first = source_playlist()
     second = replace(
@@ -516,8 +519,7 @@ async def test_weekly_playlist_metadata(*, cached: bool) -> None:
     assert registration["task_id"] == task_id
     assert registration["handler"] == provider.playlists.refresh
     assert registration["schedule"].every == 6
-    assert registration["initial_delay"] == 10
-    mass.tasks.run_task.assert_not_called()
+    mass.tasks.run_task.assert_called_once_with(task_id)
 
     assert provider.supported_features == {ProviderFeature.BROWSE}
     mass.music.playlists.add_item_to_library.assert_not_awaited()
@@ -546,7 +548,7 @@ async def test_weekly_playlist_metadata(*, cached: bool) -> None:
     client.get_playlist.assert_not_awaited()
     assert mass.music.tracks.mock_calls == []
     await provider.unload()
-    mass.tasks.unregister_scheduled_task.assert_called_once_with(
+    mass.tasks.unregister_scheduled_task_and_wait.assert_awaited_once_with(
         task_id, clear_persisted_state=False
     )
 
@@ -617,34 +619,66 @@ async def test_playlist_track_delegation() -> None:
     provider.playlists.get_playlist.assert_not_awaited()
 
 
-@pytest.mark.parametrize("hours_since_run", [None, 7 * 24, 1])
-async def test_scheduler_startup_delay(hours_since_run: int | None) -> None:
-    """Never-run and overdue tasks start promptly; a future persisted run is respected."""
+@pytest.mark.parametrize("schedule_enabled", [True, False])
+async def test_enabling_public_playlists_refreshes_browse_on_reload(
+    *, schedule_enabled: bool
+) -> None:
+    """Queue discovery after enabling public playlists despite a recent refresh."""
     provider, mass = await create_provider()
-    provider.playlists = MagicMock(spec=PlaylistManager)
-    provider.playlist_options = PlaylistOptions(
-        jams_and_explorations=True,
-        yearly_playlists=False,
-        keep_old_playlists=False,
-        add_library_playlists=False,
+    generated = replace(source_playlist(), expires_at="2099-01-01T00:00:00+00:00")
+    public = replace(
+        source_playlist(),
+        playlist_id="00000000-0000-4000-8000-000000000002",
+        creator="synthetic-user",
+        source_patch=None,
     )
-    await provider.loaded_in_mass()
-    registration = mass.tasks.register_scheduled_task.call_args.kwargs
-    now = datetime(2026, 1, 1, tzinfo=UTC)
-    last_run = now - timedelta(hours=hours_since_run) if hours_since_run is not None else None
-    delay, _ = get_task_schedule_delay(
-        registration["schedule"],
-        now=now,
-        last_run=last_run,
-        fallback_delay=registration["initial_delay"],
+    client = MagicMock()
+    client.get_createdfor_playlists = AsyncMock(side_effect=lambda _: [generated])
+    client.get_user_playlists = AsyncMock(return_value=[public])
+    client.get_playlist = AsyncMock(
+        side_effect=lambda item_id, **_: replace(
+            generated if item_id == generated.playlist_id else public, tracks=()
+        )
     )
-    expected = (
-        timedelta(hours=6 - hours_since_run).total_seconds()
-        if hours_since_run is not None and hours_since_run < 6
-        else 10
-    )
-    assert delay == expected
-    mass.tasks.run_task.assert_not_called()
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
+        await provider.handle_async_init()
+        await provider.playlists.refresh()
+        await provider.unload()
+        mass.cache.get.return_value = mass.cache.set.call_args.args[1]
+        client.get_playlist.reset_mock()
+
+        entries = {entry.key: entry for entry in await provider.get_config_entries()}
+        provider.config.values["public_playlists"] = entries["public_playlists"]
+        mass.config.get_raw_provider_config_value.return_value = True
+        reloaded = await setup(mass, provider.manifest, provider.config)
+        assert isinstance(reloaded, ListenBrainzPlaylistsProvider)
+        schedule = TaskSchedule.hourly(every=6)
+        schedule.enabled = schedule_enabled
+        task = BackgroundTask(
+            id="refresh_synthetic-instance",
+            name="Synthetic refresh",
+            schedule=schedule,
+            last_run=datetime.now(UTC) - timedelta(minutes=5),
+        )
+        mass.tasks.register_scheduled_task.return_value = task
+        await reloaded.handle_async_init()
+        await reloaded.loaded_in_mass()
+
+        if not schedule_enabled:
+            mass.tasks.run_task.assert_not_called()
+            client.get_user_playlists.assert_not_awaited()
+            return
+
+        mass.tasks.run_task.assert_called_once_with(task.id)
+        handler = mass.tasks.register_scheduled_task.call_args.kwargs["handler"]
+        await handler()
+
+    client.get_user_playlists.assert_awaited_once_with("synthetic-user")
+    client.get_playlist.assert_awaited_once_with(public.playlist_id, include_tracks=True)
+    assert [item.item_id for item in await reloaded.browse("synthetic-instance://")] == [
+        generated.playlist_id,
+        public.playlist_id,
+    ]
 
 
 async def test_setup_loads_playlist_plugin() -> None:

@@ -8,6 +8,10 @@
       "label": "Jaarlijkse afspeellijsten",
       "description": "Toon je jaarlijkse Top Discoveries- en Top Missed Recordings-afspeellijsten."
     },
+    "public_playlists": {
+      "label": "Je openbare afspeellijsten",
+      "description": "Toon en ververs openbare afspeellijsten van je ingestelde ListenBrainz-gebruiker."
+    },
     "keep_old_playlists": {
       "label": "Oude afspeellijsten bewaren",
       "description": "Bewaar afspeellijsten die ListenBrainz niet meer toont. Schakel dit uit om ze bij de volgende geslaagde verversing uit Music Assistant te verwijderen."
