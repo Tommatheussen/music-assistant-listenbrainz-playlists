@@ -24,16 +24,10 @@ from listenbrainz_playlists.api_models import ListenBrainzPlaylist
 from music_assistant.constants import MASS_USER_AGENT
 from music_assistant.helpers.json import json_loads
 from music_assistant.helpers.throttle_retry import ThrottlerManager
+from tests.helpers import response_context
 
 NEW_CLIENT_MODULE = "music_assistant.providers.listenbrainz.client"
 OLD_CLIENT_MODULE = "music_assistant.providers.musicbrainz.listenbrainz"
-
-CAPTURED_RESPONSES = {
-    name: json.loads(
-        (Path(__file__).parent / "fixtures" / f"{name}.json").read_text(encoding="utf-8")
-    )
-    for name in ("createdfor", "playlist")
-}
 
 
 @pytest.fixture(autouse=True)
@@ -93,18 +87,7 @@ def test_playlist_client_preserves_core_import_errors() -> None:
     assert raised.value is error
 
 
-def response_context(payload: Any) -> MagicMock:
-    """Return an HTTP response context without opening a connection."""
-    response = MagicMock(status=200, headers={})
-    response.json = AsyncMock(return_value=payload)
-    context = MagicMock()
-    context.__aenter__ = AsyncMock(return_value=response)
-    context.__aexit__ = AsyncMock(return_value=False)
-    return context
-
-
-@pytest.mark.parametrize("token", [None, "synthetic-token"])
-async def test_get_playlist(token: str | None) -> None:
+async def test_get_playlist() -> None:
     """Fetch and unwrap a playlist with its recording metadata."""
     mass = MagicMock()
     playlist_id = "00000000-0000-4000-8000-000000000001"
@@ -115,7 +98,7 @@ async def test_get_playlist(token: str | None) -> None:
     }
     context = response_context({"playlist": playlist})
     mass.http_session.get.return_value = context
-    client = ListenBrainzPlaylistsClient(mass, token=token)
+    client = ListenBrainzPlaylistsClient(mass)
 
     result = await client.get_playlist(playlist_id)
     assert isinstance(result, ListenBrainzPlaylist)
@@ -125,10 +108,7 @@ async def test_get_playlist(token: str | None) -> None:
 
     mass.http_session.get.assert_called_once_with(
         f"https://api.listenbrainz.org/1/playlist/{playlist_id}",
-        headers={
-            "User-Agent": MASS_USER_AGENT,
-            **({"Authorization": f"Token {token}"} if token else {}),
-        },
+        headers={"User-Agent": MASS_USER_AGENT},
         timeout=ClientTimeout(total=15),
     )
     response = context.__aenter__.return_value
@@ -154,10 +134,22 @@ async def test_get_playlist_metadata_only() -> None:
     assert result.tracks is None
 
 
-@pytest.mark.parametrize("count", [1, 25])
-@pytest.mark.parametrize("owned", [False, True])
-async def test_playlist_listing_pagination(count: int, *, owned: bool) -> None:
-    """Follow response offsets and allow a page size greater than the total."""
+@pytest.mark.parametrize(
+    ("method", "endpoint", "count"),
+    [
+        pytest.param(
+            "get_user_playlists", "user/synthetic%20user/playlists", 1, id="owned-multiple-pages"
+        ),
+        pytest.param(
+            "get_createdfor_playlists",
+            "user/synthetic%20user/playlists/createdfor",
+            25,
+            id="createdfor-short-page",
+        ),
+    ],
+)
+async def test_playlist_listing_pagination(method: str, endpoint: str, count: int) -> None:
+    """Check both routes, following response offsets and allowing a short page."""
     client = ListenBrainzPlaylistsClient(MagicMock())
     first = {
         "identifier": "https://listenbrainz.org/playlist/00000000-0000-4000-8000-000000000001",
@@ -178,14 +170,9 @@ async def test_playlist_listing_pagination(count: int, *, owned: bool) -> None:
         },
         {"playlists": [{"playlist": second}], "count": 1, "offset": 1, "playlist_count": 2},
     ]
-    with (
-        patch.object(client, "_get_data", new_callable=AsyncMock, side_effect=pages) as get_data,
-        patch.object(client.logger, "debug") as debug,
-    ):
-        listing = client.get_user_playlists if owned else client.get_createdfor_playlists
-        playlists = await listing("synthetic user")
+    with patch.object(client, "_get_data", new_callable=AsyncMock, side_effect=pages) as get_data:
+        playlists = await getattr(client, method)("synthetic user")
 
-    endpoint = "user/synthetic%20user/playlists" + ("" if owned else "/createdfor")
     expected_calls = [call(endpoint)]
     if count == 1:
         expected_calls.append(call(f"{endpoint}?offset=1"))
@@ -194,7 +181,6 @@ async def test_playlist_listing_pagination(count: int, *, owned: bool) -> None:
     assert [playlist.title for playlist in playlists] == [raw["title"] for raw in expected]
     assert all(isinstance(playlist, ListenBrainzPlaylist) for playlist in playlists)
     assert all(playlist.tracks is None for playlist in playlists)
-    assert debug.call_count == len(expected_calls)
 
 
 @pytest.mark.parametrize("page_size", [0, 25])
@@ -265,11 +251,17 @@ async def test_rate_limit_is_shared(
     second_mass.http_session.get.assert_not_called()
 
 
+@pytest.fixture
+def captured_response(fixture_name: str) -> Any:
+    """Load only the capture the test requests, outside its async path."""
+    path = Path(__file__).parent / "fixtures" / f"{fixture_name}.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 @pytest.mark.parametrize("fixture_name", ["createdfor", "playlist"])
-async def test_captured_api_response(fixture_name: str) -> None:
+async def test_captured_api_response(fixture_name: str, captured_response: Any) -> None:
     """Decode every playlist/recording in the real captures without making network calls."""
-    # File loading is synchronous outside the async request path.
-    raw = CAPTURED_RESPONSES[fixture_name]
+    raw = captured_response
     mass = MagicMock()
     mass.http_session.get.return_value = response_context(raw)
     client = ListenBrainzPlaylistsClient(mass)

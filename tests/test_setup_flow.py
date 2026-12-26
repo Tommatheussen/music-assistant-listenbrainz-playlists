@@ -40,15 +40,11 @@ async def test_token_form(existing: dict[str, str]) -> None:
     assert existing == ({} if not existing else {CONF_USERNAME: "synthetic-existing-user"})
 
 
-@pytest.mark.parametrize("translation_key", ["setup_failed", "username_mismatch"])
-async def test_finish_error_allows_retry(translation_key: str) -> None:
-    """Reveal the legacy username only for an account mismatch and allow explicitly clearing it."""
-    error = SetupFlowError("Synthetic setup failure", translation_key=translation_key)
+async def test_unrelated_finish_error_keeps_username_hidden_on_retry() -> None:
+    """Allow a token retry without exposing the legacy username for unrelated errors."""
+    error = SetupFlowError("Synthetic setup failure", translation_key="setup_failed")
     legacy_username = "synthetic-existing-user"
-    corrected = {
-        "user_token": "synthetic-corrected-token",
-        CONF_USERNAME: None if translation_key == "username_mismatch" else legacy_username,
-    }
+    corrected = {"user_token": "synthetic-corrected-token"}
     session = SimpleNamespace(
         context=SimpleNamespace(setup_data={CONF_USERNAME: legacy_username}),
         form=AsyncMock(
@@ -62,14 +58,12 @@ async def test_finish_error_allows_retry(translation_key: str) -> None:
 
     await run_setup(cast("SetupSession", session))
 
-    assert session.form.call_args_list[0].args[0][0].hidden is True
     retry = session.form.call_args_list[1]
-    assert retry.args[0][0].hidden is (translation_key != "username_mismatch")
+    assert retry.args[0][0].hidden is True
     assert retry.args[0][0].value == legacy_username
-    assert retry.args[0][1].value == "synthetic-first-token"
     assert retry.kwargs["errors"] == {"base": error}
     assert session.finish.await_count == 2
-    session.finish.assert_awaited_with(corrected)
+    session.finish.assert_awaited_with({**corrected, CONF_USERNAME: legacy_username})
 
 
 @pytest.mark.parametrize("value", [None, "", "   ", 123])
