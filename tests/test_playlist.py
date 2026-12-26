@@ -76,7 +76,7 @@ def manager() -> tuple[PlaylistManager, MagicMock]:
     options = PlaylistOptions(
         jams_and_explorations=True,
         yearly_playlists=False,
-        public_playlists=False,
+        your_playlists=False,
         keep_old_playlists=False,
         add_library_playlists=False,
     )
@@ -153,7 +153,7 @@ async def test_public_playlist_uses_listing_version(
     """Reuse a fetched public playlist only when the current listing confirms its version."""
     playlists, provider = manager
     playlists = PlaylistManager(
-        provider, replace(playlists.options, jams_and_explorations=False, public_playlists=True)
+        provider, replace(playlists.options, jams_and_explorations=False, your_playlists=True)
     )
     cached = replace(
         source_playlist(),
@@ -630,10 +630,14 @@ async def test_refresh_discovers_new_playlists_and_keeps_unlisted_playlists(
         sources=(old, fresh)
     ).to_dict()
     listing = provider.api.get_createdfor_playlists
-    listing.side_effect = [[fresh, new, unsupported], [old, fresh, new]]
+    listing.side_effect = [[fresh, new, unsupported], [old, fresh, new], [old, fresh, new]]
+    populated_new = replace(new, tracks=(source_recording(),))
+    updated_old = replace(
+        old, title="Synthetic updated playlist", expires_at=fresh.expires_at, tracks=()
+    )
     provider.api.get_playlist.side_effect = [
-        replace(new, tracks=(source_recording(),)),
-        replace(old, expires_at=fresh.expires_at, tracks=()),
+        populated_new,
+        updated_old,
     ]
     await playlists.initialize()
     listing.assert_not_awaited()
@@ -647,13 +651,21 @@ async def test_refresh_discovers_new_playlists_and_keeps_unlisted_playlists(
             new.playlist_id,
         ]
         saved = ListenBrainzPlaylistCollection.from_dict(provider.mass.cache.set.call_args.args[1])
-        assert saved.sources == (old, fresh, replace(new, tracks=(source_recording(),)))
+        assert saved.sources == (old, fresh, populated_new)
         (track,) = await playlists.get_playlist_tracks(old.playlist_id)
         assert track.mbid == source_recording().recording_mbid
 
         await playlists.refresh()
+        assert (await playlists.get_playlist(old.playlist_id)).name == updated_old.title
+        assert await playlists.get_playlist_tracks(old.playlist_id) == []
+        saved = ListenBrainzPlaylistCollection.from_dict(provider.mass.cache.set.call_args.args[1])
+        assert saved.sources == (updated_old, fresh, populated_new)
+        writes = provider.mass.cache.set.await_count
 
-    assert listing.await_args_list == [call("synthetic-user"), call("synthetic-user")]
+        await playlists.refresh()
+        assert provider.mass.cache.set.await_count == writes
+
+    assert listing.await_args_list == [call("synthetic-user")] * 3
     assert provider.api.get_playlist.await_args_list == [
         call(new.playlist_id, include_tracks=True),
         call(old.playlist_id, include_tracks=True),
@@ -804,39 +816,6 @@ async def test_later_failure_preserves_completed_refresh(
     provider.api.get_createdfor_playlists.assert_awaited_once_with("synthetic-user")
 
 
-async def test_refresh_only_expired_playlist(manager: tuple[PlaylistManager, MagicMock]) -> None:
-    """Refresh expired IDs independently without replacing fresh neighbours."""
-    playlists, provider = manager
-    playlists = PlaylistManager(provider, replace(playlists.options, keep_old_playlists=True))
-    expired = replace(source_playlist(), expires_at="1970-01-01T00:00:00+00:00")
-    fresh = replace(
-        source_playlist(), playlist_id="00000000-0000-4000-8000-000000000002", tracks=()
-    )
-    provider.mass.cache.get.return_value = ListenBrainzPlaylistCollection(
-        sources=(expired, fresh)
-    ).to_dict()
-    await playlists.initialize()
-    original_fresh = await playlists.get_playlist(fresh.playlist_id)
-    updated = replace(source_playlist(), title="Synthetic updated playlist", tracks=())
-    provider.api.get_playlist.return_value = updated
-
-    await playlists.refresh()
-
-    provider.api.get_playlist.assert_awaited_once_with(expired.playlist_id, include_tracks=True)
-    provider.api.get_createdfor_playlists.assert_awaited_once_with("synthetic-user")
-    assert (await playlists.get_playlist(expired.playlist_id)).name == updated.title
-    assert await playlists.get_playlist(fresh.playlist_id) is original_fresh
-    await playlists.refresh()
-    provider.api.get_playlist.assert_awaited_once()
-    assert [item.item_id for item in await playlists.browse("synthetic-instance://")] == [
-        expired.playlist_id,
-        fresh.playlist_id,
-    ]
-    saved = provider.mass.cache.set.call_args.args[1]
-    assert saved["sources"][0]["expires_at"] == updated.expires_at
-    assert saved["sources"][0]["tracks"] == []
-
-
 async def test_refresh_warms_shared_musicbrainz_cache(
     manager: tuple[PlaylistManager, MagicMock], tmp_path: Path
 ) -> None:
@@ -940,6 +919,7 @@ async def test_sqlite_reopen_and_username_isolation(
         provider.api.get_playlist.assert_not_awaited()
         provider.api.get_createdfor_playlists.reset_mock()
 
+        provider.api.get_createdfor_playlists.return_value = []
         provider.username = "synthetic-other-user"
         other_user = PlaylistManager(
             cast("ListenBrainzPlaylistsProvider", provider), playlists.options

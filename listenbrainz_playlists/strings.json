@@ -8,26 +8,34 @@
       "label": "Yearly playlists",
       "description": "Show your yearly Top Discoveries and Top Missed Recordings playlists."
     },
-    "public_playlists": {
-      "label": "Your public playlists",
-      "description": "Show and refresh public playlists owned by your configured ListenBrainz user."
+    "your_playlists": {
+      "label": "Your playlists",
+      "description": "Show and refresh playlists owned by your configured ListenBrainz user. Private playlists require that user's token."
     },
     "keep_old_playlists": {
       "label": "Keep old playlists",
       "description": "Keep cached playlists that ListenBrainz no longer lists. Turn this off to remove them from Music Assistant on the next successful refresh."
     },
     "add_library_playlists": {
-      "label": "Add playlists to the library",
-      "description": "Add rotating daily and weekly playlists with stable IDs for automations."
+      "label": "Add jams and explorations to the library",
+      "description": "Add rotating jams and exploration playlists to the library, with stable IDs for automations."
+    },
+    "user_token": {
+      "label": "ListenBrainz user token",
+      "description": "Enter your token from https://listenbrainz.org/settings/. Your ListenBrainz username is obtained from the token."
     },
     "username": {
-      "label": "ListenBrainz username",
-      "description": "Your ListenBrainz username (the same as your MusicBrainz username). No password or API token is required."
+      "label": "Legacy ListenBrainz username",
+      "description": "Only used by older configurations. Clear this value to use a token belonging to a different ListenBrainz account."
     }
   },
   "config_categories": {
     "playlist_selection": "Playlist selection",
     "general": "General"
+  },
+  "errors": {
+    "token_required": "Enter a ListenBrainz user token.",
+    "username_mismatch": "The token belongs to a different account than the saved username. Enter a token for the existing account, or clear the legacy username field to use the token's account."
   },
   "manifest": {
     "name": "ListenBrainz Playlists",

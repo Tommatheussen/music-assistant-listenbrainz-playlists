@@ -1,4 +1,4 @@
-"""Network-free checks of the username setup flow."""
+"""Network-free checks of the username and token setup flow."""
 
 from types import SimpleNamespace
 from typing import cast
@@ -14,36 +14,43 @@ from music_assistant.models.setup_flow import SetupFlowError, SetupSession
 
 
 @pytest.mark.parametrize("existing", [{}, {CONF_USERNAME: "synthetic-existing-user"}])
-async def test_username_form(existing: dict[str, str]) -> None:
-    """Collect a required username, prefilling any previously stored value."""
+async def test_token_form(existing: dict[str, str]) -> None:
+    """Require a token while keeping previously stored usernames hidden."""
     session = SimpleNamespace(
         context=SimpleNamespace(setup_data=existing),
-        form=AsyncMock(return_value={CONF_USERNAME: "synthetic-user"}),
+        form=AsyncMock(return_value={"user_token": "synthetic-token"}),
         finish=AsyncMock(),
     )
 
     await run_setup(cast("SetupSession", session))
 
     session.form.assert_awaited_once()
-    (entry,) = session.form.call_args.args[0]
+    entry, token_entry = session.form.call_args.args[0]
     assert entry.key == CONF_USERNAME
     assert entry.type == ConfigEntryType.STRING
-    assert entry.required is True
+    assert entry.required is False
+    assert entry.hidden is True
     assert entry.value == existing.get(CONF_USERNAME)
+    assert token_entry.key == "user_token"
+    assert token_entry.type == ConfigEntryType.SECURE_STRING
+    assert token_entry.required is True
+    assert token_entry.hidden is False
     assert session.form.call_args.kwargs["last_step"] is True
-    session.finish.assert_awaited_once_with({CONF_USERNAME: "synthetic-user"})
+    session.finish.assert_awaited_once_with({**existing, "user_token": "synthetic-token"})
     assert existing == ({} if not existing else {CONF_USERNAME: "synthetic-existing-user"})
 
 
-async def test_finish_error_allows_retry() -> None:
-    """Keep the entered username and localized finish error when setup must retry."""
+async def test_unrelated_finish_error_keeps_username_hidden_on_retry() -> None:
+    """Allow a token retry without exposing the legacy username for unrelated errors."""
     error = SetupFlowError("Synthetic setup failure", translation_key="setup_failed")
+    legacy_username = "synthetic-existing-user"
+    corrected = {"user_token": "synthetic-corrected-token"}
     session = SimpleNamespace(
-        context=SimpleNamespace(setup_data={}),
+        context=SimpleNamespace(setup_data={CONF_USERNAME: legacy_username}),
         form=AsyncMock(
             side_effect=[
-                {CONF_USERNAME: "synthetic-first-user"},
-                {CONF_USERNAME: "synthetic-corrected-user"},
+                {"user_token": "synthetic-first-token"},
+                corrected,
             ]
         ),
         finish=AsyncMock(side_effect=[error, None]),
@@ -52,22 +59,24 @@ async def test_finish_error_allows_retry() -> None:
     await run_setup(cast("SetupSession", session))
 
     retry = session.form.call_args_list[1]
-    assert retry.args[0][0].value == "synthetic-first-user"
+    assert retry.args[0][0].hidden is True
+    assert retry.args[0][0].value == legacy_username
     assert retry.kwargs["errors"] == {"base": error}
     assert session.finish.await_count == 2
-    session.finish.assert_awaited_with({CONF_USERNAME: "synthetic-corrected-user"})
+    session.finish.assert_awaited_with({**corrected, CONF_USERNAME: legacy_username})
 
 
 @pytest.mark.parametrize("value", [None, "", "   ", 123])
-async def test_username_must_be_nonempty_text(value: str | int | None) -> None:
-    """Use the form entry's validation to reject blank or non-string usernames locally."""
+async def test_token_must_be_nonempty_text(value: str | int | None) -> None:
+    """Reject absent, blank or non-string tokens while allowing a missing legacy username."""
     session = SimpleNamespace(
         context=SimpleNamespace(setup_data={}),
-        form=AsyncMock(return_value={CONF_USERNAME: "synthetic-user"}),
+        form=AsyncMock(return_value={"user_token": "synthetic-token"}),
         finish=AsyncMock(),
     )
     await run_setup(cast("SetupSession", session))
-    (entry,) = session.form.call_args.args[0]
+    entry, token_entry = session.form.call_args.args[0]
 
     with pytest.raises(InvalidConfigValueError):
-        entry.parse_value(value, allow_none=False)
+        token_entry.parse_value(value, allow_none=False)
+    assert entry.parse_value(None, allow_none=False) is None

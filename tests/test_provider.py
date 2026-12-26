@@ -1,5 +1,6 @@
 """Network-free checks of the metadata-only playlist provider."""
 
+from asyncio import TaskGroup
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -7,26 +8,37 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from music_assistant_models.background_task import BackgroundTask, TaskSchedule
-from music_assistant_models.config_entries import ProviderConfig
+from music_assistant_models.config_entries import ConfigValueType, ProviderConfig
 from music_assistant_models.enums import ConfigEntryType, ExternalID, ProviderFeature, ProviderType
-from music_assistant_models.errors import MediaNotFoundError
+from music_assistant_models.errors import (
+    InvalidToken,
+    MediaNotFoundError,
+    ResourceTemporarilyUnavailable,
+    SetupFailedError,
+)
 from music_assistant_models.media_items import Artist, Playlist, ProviderMapping, Track
 from music_assistant_models.provider import ProviderManifest
 
 from listenbrainz_playlists import ListenBrainzPlaylistsProvider, setup
+from listenbrainz_playlists.api_client import ListenBrainzPlaylistsClient
 from listenbrainz_playlists.api_models import (
     ListenBrainzArtist,
     ListenBrainzPlaylist,
     ListenBrainzTrack,
 )
 from listenbrainz_playlists.config import PlaylistOptions
+from listenbrainz_playlists.const import CACHE_KEY
 from listenbrainz_playlists.playlist import ListenBrainzPlaylistCollection
+from listenbrainz_playlists.setup_flow import run_setup
 from music_assistant.constants import CONF_USERNAME
 from music_assistant.controllers.music.controller import MusicController
 from music_assistant.controllers.music.media.artists import ArtistsController
 from music_assistant.controllers.player_queues.media_resolver import MediaResolver
+from music_assistant.helpers.throttle_retry import ThrottlerManager
 from music_assistant.models.plugin import PluginProvider
+from music_assistant.models.setup_flow import SetupFlowContext, SetupFlowError, SetupSession
 from tests import DOMAIN, REPOSITORY
+from tests.helpers import response_context
 
 
 def source_playlist() -> ListenBrainzPlaylist:
@@ -195,9 +207,9 @@ async def test_config_sections() -> None:
     entries = await provider.get_config_entries()
 
     assert [(entry.key, entry.category) for entry in entries] == [
+        ("your_playlists", "playlist_selection"),
         ("jams_and_explorations", "playlist_selection"),
         ("yearly_playlists", "playlist_selection"),
-        ("public_playlists", "playlist_selection"),
         ("add_library_playlists", "general"),
         ("keep_old_playlists", "general"),
     ]
@@ -218,7 +230,7 @@ async def test_playlist_options_are_shared_snapshot(*, saved: bool) -> None:
     defaults = {
         "jams_and_explorations": True,
         "yearly_playlists": False,
-        "public_playlists": False,
+        "your_playlists": False,
         "keep_old_playlists": False,
         "add_library_playlists": False,
     }
@@ -278,6 +290,8 @@ async def test_playlist_category_options(
             1,
         )
     ]
+    # A generated display title must not be used in place of its source patch.
+    sources[-1] = replace(sources[-1], title="Weekly Jams")
     expected = [*(sources[:3] if jams is not False else []), *(sources[3:5] if yearly else [])]
     if cached:
         mass.cache.get.return_value = ListenBrainzPlaylistCollection(
@@ -485,31 +499,13 @@ async def test_library_playlists_follow_new_sources(  # noqa: PLR0915
         await music.database.close()
 
 
-@pytest.mark.parametrize("cached", [False, True])
-async def test_weekly_playlist_metadata(*, cached: bool) -> None:
-    """Make metadata available on load and queue refresh on both cold and cached starts."""
+async def test_weekly_playlist_refresh_task_lifecycle() -> None:
+    """Queue the registered refresh on load and unregister it on unload."""
     provider, mass = await create_provider()
-    first = source_playlist()
-    second = replace(
-        first,
-        playlist_id="00000000-0000-4000-8000-000000000002",
-        source_patch="weekly-exploration",
-    )
-    excluded = [
-        replace(first, source_patch=patch_name, title="Weekly Jams")
-        for patch_name in ("top-missed-recordings-of-2026", "top-discoveries-of-2026", None)
-    ]
-    if cached:
-        mass.cache.get.return_value = ListenBrainzPlaylistCollection(
-            sources=(first, *excluded, second)
-        ).to_dict()
     client = MagicMock()
-    client.get_createdfor_playlists = AsyncMock(return_value=[first, *excluded, second])
+    client.get_createdfor_playlists = AsyncMock(return_value=[source_playlist()])
     client.get_playlist = AsyncMock()
-    with (
-        patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client),
-        patch("listenbrainz_playlists.playlist.time", return_value=100000),
-    ):
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
         await provider.handle_async_init()
         await provider.loaded_in_mass()
 
@@ -521,30 +517,8 @@ async def test_weekly_playlist_metadata(*, cached: bool) -> None:
     assert registration["schedule"].every == 6
     mass.tasks.run_task.assert_called_once_with(task_id)
 
-    assert provider.supported_features == {ProviderFeature.BROWSE}
     mass.music.playlists.add_item_to_library.assert_not_awaited()
-    playlists = await provider.browse("synthetic-instance://")
-    assert [playlist.item_id for playlist in playlists] == [first.playlist_id, second.playlist_id]
-    assert playlists[0].name == first.title
-    assert playlists[0].provider == provider.instance_id
-    assert (await provider.get_playlist(first.playlist_id)).name == first.title
-    assert await provider.get_playlist_tracks(first.playlist_id) == []
-    assert await provider.get_playlist_tracks(first.playlist_id, page=1) == []
-    assert (await provider.get_playlist(second.playlist_id)).name == second.title
-    assert await provider.get_playlist_tracks(second.playlist_id) == []
     assert await provider.browse("synthetic-instance://unsupported") == []
-    with pytest.raises(MediaNotFoundError):
-        await provider.get_playlist(excluded[0].playlist_id + "-missing")
-    with pytest.raises(MediaNotFoundError):
-        await provider.get_playlist_tracks("synthetic-missing-playlist")
-    if not cached:
-        client.get_createdfor_playlists.assert_awaited_once_with("synthetic-user")
-        mass.cache.set.assert_awaited_once()
-        persisted = ListenBrainzPlaylistCollection.from_dict(mass.cache.set.call_args.args[1])
-        assert persisted.sources == (first, second)
-    else:
-        client.get_createdfor_playlists.assert_not_awaited()
-        mass.cache.set.assert_not_awaited()
     client.get_playlist.assert_not_awaited()
     assert mass.music.tracks.mock_calls == []
     await provider.unload()
@@ -606,67 +580,45 @@ async def test_external_artist_lookup(*, restored: bool) -> None:
     mass.http_session.get.assert_not_called()
 
 
-async def test_playlist_track_delegation() -> None:
-    """The provider serves the manager's cached track page without a metadata lookup."""
-    provider, _ = await create_provider()
-    provider.playlists = MagicMock()
-    provider.playlists.get_playlist_tracks = AsyncMock(return_value=[])
-    provider.playlists.get_playlist = AsyncMock()
-
-    assert await provider.get_playlist_tracks("synthetic-playlist", page=1) == []
-
-    provider.playlists.get_playlist_tracks.assert_awaited_once_with("synthetic-playlist", page=1)
-    provider.playlists.get_playlist.assert_not_awaited()
-
-
 @pytest.mark.parametrize("schedule_enabled", [True, False])
-async def test_enabling_public_playlists_refreshes_browse_on_reload(
+async def test_enabling_your_playlists_refreshes_browse_on_reload(
     *, schedule_enabled: bool
 ) -> None:
-    """Queue discovery after enabling public playlists despite a recent refresh."""
+    """Queue discovery after enabling owned playlists despite a recent refresh."""
     provider, mass = await create_provider()
-    generated = replace(source_playlist(), expires_at="2099-01-01T00:00:00+00:00")
-    public = replace(
+    generated = replace(source_playlist(), expires_at="2099-01-01T00:00:00+00:00", tracks=())
+    owned = replace(
         source_playlist(),
         playlist_id="00000000-0000-4000-8000-000000000002",
         creator="synthetic-user",
         source_patch=None,
     )
+    mass.cache.get.return_value = ListenBrainzPlaylistCollection(sources=(generated,)).to_dict()
     client = MagicMock()
-    client.get_createdfor_playlists = AsyncMock(side_effect=lambda _: [generated])
-    client.get_user_playlists = AsyncMock(return_value=[public])
-    client.get_playlist = AsyncMock(
-        side_effect=lambda item_id, **_: replace(
-            generated if item_id == generated.playlist_id else public, tracks=()
-        )
+    client.get_createdfor_playlists = AsyncMock(return_value=[replace(generated, tracks=None)])
+    client.get_user_playlists = AsyncMock(return_value=[owned])
+    client.get_playlist = AsyncMock(return_value=replace(owned, tracks=()))
+
+    entries = {entry.key: entry for entry in await provider.get_config_entries()}
+    provider.config.values["your_playlists"] = entries["your_playlists"]
+    mass.config.get_raw_provider_config_value.return_value = True
+    schedule = TaskSchedule.hourly(every=6)
+    schedule.enabled = schedule_enabled
+    task = BackgroundTask(
+        id="refresh_synthetic-instance",
+        name="Synthetic refresh",
+        schedule=schedule,
+        last_run=datetime.now(UTC) - timedelta(minutes=5),
     )
+    mass.tasks.register_scheduled_task.return_value = task
     with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
         await provider.handle_async_init()
-        await provider.playlists.refresh()
-        await provider.unload()
-        mass.cache.get.return_value = mass.cache.set.call_args.args[1]
-        client.get_playlist.reset_mock()
-
-        entries = {entry.key: entry for entry in await provider.get_config_entries()}
-        provider.config.values["public_playlists"] = entries["public_playlists"]
-        mass.config.get_raw_provider_config_value.return_value = True
-        reloaded = await setup(mass, provider.manifest, provider.config)
-        assert isinstance(reloaded, ListenBrainzPlaylistsProvider)
-        schedule = TaskSchedule.hourly(every=6)
-        schedule.enabled = schedule_enabled
-        task = BackgroundTask(
-            id="refresh_synthetic-instance",
-            name="Synthetic refresh",
-            schedule=schedule,
-            last_run=datetime.now(UTC) - timedelta(minutes=5),
-        )
-        mass.tasks.register_scheduled_task.return_value = task
-        await reloaded.handle_async_init()
-        await reloaded.loaded_in_mass()
+        await provider.loaded_in_mass()
 
         if not schedule_enabled:
             mass.tasks.run_task.assert_not_called()
             client.get_user_playlists.assert_not_awaited()
+            client.get_playlist.assert_not_awaited()
             return
 
         mass.tasks.run_task.assert_called_once_with(task.id)
@@ -674,10 +626,10 @@ async def test_enabling_public_playlists_refreshes_browse_on_reload(
         await handler()
 
     client.get_user_playlists.assert_awaited_once_with("synthetic-user")
-    client.get_playlist.assert_awaited_once_with(public.playlist_id, include_tracks=True)
-    assert [item.item_id for item in await reloaded.browse("synthetic-instance://")] == [
+    client.get_playlist.assert_awaited_once_with(owned.playlist_id, include_tracks=True)
+    assert [item.item_id for item in await provider.browse("synthetic-instance://")] == [
         generated.playlist_id,
-        public.playlist_id,
+        owned.playlist_id,
     ]
 
 
@@ -690,3 +642,285 @@ async def test_setup_loads_playlist_plugin() -> None:
     assert provider.manifest.multi_instance
     assert not provider.manifest.self_service
     assert provider.supported_features == {ProviderFeature.BROWSE}
+
+
+@pytest.mark.parametrize(
+    ("username", "token", "expected_username", "remove_legacy_username"),
+    [
+        ("synthetic-user", None, "synthetic-user", False),
+        (None, "synthetic-token", "synthetic-token-owner", False),
+        ("SYNTHETIC-TOKEN-OWNER", "synthetic-token", "synthetic-token-owner", True),
+    ],
+    ids=["legacy-username-only", "token-only", "case-insensitive-match"],
+)
+async def test_initialize_account(
+    username: str | None,
+    token: str | None,
+    expected_username: str,
+    *,
+    remove_legacy_username: bool,
+) -> None:
+    """Resolve the account and report whether it supersedes a saved legacy username."""
+    provider, mass = await create_provider()
+    mass.config.get.return_value = {CONF_USERNAME: username, "user_token": token}
+    client = MagicMock()
+    client.validate_token = AsyncMock(return_value="synthetic-token-owner")
+    with patch(
+        "listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client
+    ) as factory:
+        result = await provider._initialize_account()  # noqa: SLF001 - exercise account setup alone
+
+    assert result is remove_legacy_username
+    factory.assert_called_once_with(mass, token=token)
+    assert provider.username == expected_username
+    if token:
+        client.validate_token.assert_awaited_once_with()
+    else:
+        client.validate_token.assert_not_awaited()
+    mass.config.remove.assert_not_called()
+
+
+async def test_startup_uses_token_owner_and_removes_legacy_username() -> None:
+    """Initialize playlists for the token owner before removing the legacy username."""
+    provider, mass = await create_provider()
+    resolved_username = "synthetic-token-owner"
+    mass.config.get.return_value = {
+        CONF_USERNAME: resolved_username.upper(),
+        "user_token": "synthetic-token",
+    }
+    client = MagicMock()
+    client.validate_token = AsyncMock(return_value=resolved_username)
+    client.get_createdfor_playlists = AsyncMock(return_value=[])
+
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
+        await provider.handle_async_init()
+
+    mass.cache.get.assert_awaited_once_with(
+        CACHE_KEY, provider=provider.instance_id, checksum=resolved_username
+    )
+    client.get_createdfor_playlists.assert_awaited_once_with(resolved_username)
+    mass.config.remove.assert_called_once_with(
+        f"providers/{provider.instance_id}/setup_data/username"
+    )
+
+
+async def test_legacy_username_is_kept_when_initialization_fails() -> None:
+    """Do not clear the matching legacy identity until playlist initialization succeeds."""
+    provider, mass = await create_provider()
+    mass.config.get.return_value = {
+        CONF_USERNAME: "synthetic-token-owner",
+        "user_token": "synthetic-token",
+    }
+    client = MagicMock()
+    client.validate_token = AsyncMock(return_value="synthetic-token-owner")
+    with (
+        patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client),
+        patch(
+            "listenbrainz_playlists.PlaylistManager.initialize",
+            AsyncMock(side_effect=RuntimeError("Synthetic initialization failure")),
+        ),
+        pytest.raises(RuntimeError, match="Synthetic initialization failure"),
+    ):
+        await provider.handle_async_init()
+    mass.config.remove.assert_not_called()
+
+
+async def test_clearing_legacy_username_switches_to_token_owner() -> None:
+    """Reject a mismatch before cache access, then accept the same token after clearing it."""
+    provider, mass = await create_provider()
+    legacy_username = "synthetic-existing-user"
+    submitted: dict[str, ConfigValueType] = {"user_token": "synthetic-token"}
+    client = MagicMock()
+    client.validate_token = AsyncMock(return_value="synthetic-other-user")
+    client.get_createdfor_playlists = AsyncMock(return_value=[])
+
+    async def finish(_session: SetupSession, values: dict[str, ConfigValueType]) -> dict[str, str]:
+        assert values["user_token"] == submitted["user_token"]
+        mass.config.get.return_value = values
+        try:
+            await provider.handle_async_init()
+        except SetupFailedError as err:
+            raise SetupFlowError(
+                str(err),
+                translation_key=err.translation_key,
+                translation_owner=err.translation_owner,
+            ) from err
+        return {"instance_id": provider.instance_id}
+
+    context = SetupFlowContext(
+        kind="reconfigure",
+        reason="user",
+        domain=DOMAIN,
+        instance_id=provider.instance_id,
+        setup_data={CONF_USERNAME: legacy_username},
+    )
+    session = SetupSession(mass, "synthetic-flow", context, finish)
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
+        async with TaskGroup() as tasks:
+            tasks.create_task(run_setup(session))
+            await session.wait_for_step_change(timeout=1)
+            assert session.current_step is not None
+            initial_entries = {entry.key: entry for entry in session.current_step.entries}
+            assert initial_entries[CONF_USERNAME].hidden
+            assert session.handle_submit(submitted) is None
+
+            await session.wait_for_step_change(timeout=1)
+            retry = session.current_step
+            assert retry is not None
+            error = retry.error_translations["base"]
+            assert error.key == "username_mismatch"
+            assert error.owner == "provider.listenbrainz_playlists"
+            entries = {entry.key: entry for entry in retry.entries}
+            assert not entries[CONF_USERNAME].hidden
+            assert entries[CONF_USERNAME].value == legacy_username
+            assert entries["user_token"].value is None
+            mass.cache.get.assert_not_awaited()
+            mass.config.remove.assert_not_called()
+            assert session.handle_submit({**submitted, CONF_USERNAME: None}) is None
+
+            await session.wait_for_step_change(timeout=1)
+            assert session.finished
+
+    assert provider.username == "synthetic-other-user"
+    mass.cache.get.assert_awaited_once_with(
+        CACHE_KEY, provider=provider.instance_id, checksum="synthetic-other-user"
+    )
+
+
+@pytest.mark.parametrize(
+    ("validation_error", "expected_error"),
+    [
+        pytest.param(None, SetupFailedError, id="missing-credentials"),
+        pytest.param(InvalidToken, InvalidToken, id="invalid-token"),
+        pytest.param(
+            ResourceTemporarilyUnavailable, ResourceTemporarilyUnavailable, id="temporary-outage"
+        ),
+    ],
+)
+async def test_failed_authentication_does_not_restore_cache(
+    validation_error: type[Exception] | None, expected_error: type[Exception]
+) -> None:
+    """Propagate validation errors rather than falling back to a legacy username."""
+    provider, mass = await create_provider()
+    mass.config.get.return_value = (
+        {CONF_USERNAME: "synthetic-user", "user_token": "synthetic-token"}
+        if validation_error
+        else {}
+    )
+    client = MagicMock()
+    client.validate_token = AsyncMock(side_effect=validation_error)
+    with (
+        patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client),
+        pytest.raises(expected_error),
+    ):
+        await provider.handle_async_init()
+    mass.cache.get.assert_not_awaited()
+    mass.config.remove.assert_not_called()
+
+
+async def test_private_playlist_pipeline() -> None:
+    """Populate and list a private owned playlist through the real authenticated HTTP client."""
+    provider, mass = await create_provider()
+    mass.config.get.return_value = {"user_token": "synthetic-token"}
+    entries = {entry.key: entry for entry in await provider.get_config_entries()}
+    provider.config.values["your_playlists"] = entries["your_playlists"]
+    mass.config.get_raw_provider_config_value.return_value = True
+    playlist_id = "00000000-0000-4000-8000-000000000001"
+    recording_id = "00000000-0000-4000-8000-000000000002"
+    playlist = {
+        "identifier": f"https://listenbrainz.org/playlist/{playlist_id}",
+        "title": "Synthetic private playlist",
+        "creator": "synthetic-token-owner",
+        "extension": {"https://musicbrainz.org/doc/jspf#playlist": {"public": False}},
+        "track": [{"identifier": [f"https://musicbrainz.org/recording/{recording_id}"]}],
+    }
+    listing = {
+        "playlists": [{"playlist": {**playlist, "track": []}}],
+        "count": 25,
+        "offset": 0,
+        "playlist_count": 1,
+    }
+    payloads = {
+        "validate-token": {"valid": True, "user_name": "synthetic-token-owner"},
+        "user/synthetic-token-owner/playlists/createdfor": {
+            "playlists": [],
+            "count": 25,
+            "offset": 0,
+            "playlist_count": 0,
+        },
+        "user/synthetic-token-owner/playlists": listing,
+        f"playlist/{playlist_id}": {"playlist": playlist},
+    }
+
+    def authenticated_response(url: str, *, headers: dict[str, str], **_: object) -> MagicMock:
+        assert headers.get("Authorization") == "Token synthetic-token"
+        return response_context(payloads[url.removeprefix("https://api.listenbrainz.org/1/")])
+
+    mass.http_session.get.side_effect = authenticated_response
+    with patch.object(
+        ListenBrainzPlaylistsClient,
+        "throttler",
+        ThrottlerManager(rate_limit=100, period=1, retry_attempts=1),
+    ):
+        await provider.handle_async_init()
+        await provider.playlists.refresh()
+    assert [item.name for item in await provider.browse("synthetic-instance://")] == [
+        "Synthetic private playlist"
+    ]
+    assert [track.mbid for track in await provider.get_playlist_tracks(playlist_id)] == [
+        recording_id
+    ]
+    assert await provider.get_playlist_tracks(playlist_id, page=1) == []
+
+
+async def test_disabled_your_playlists_hides_cached_owned_content() -> None:
+    """Do not expose cached owned metadata or tracks when the option is disabled."""
+    provider, mass = await create_provider()
+    mass.config.get.return_value = {"user_token": "synthetic-token"}
+    entries = {entry.key: entry for entry in await provider.get_config_entries()}
+    provider.config.values["your_playlists"] = entries["your_playlists"]
+    mass.config.get_raw_provider_config_value.side_effect = lambda _, key: (
+        False if key == "your_playlists" else None
+    )
+    generated = replace(source_playlist(), expires_at="2099-01-01T00:00:00+00:00", tracks=())
+    owned = replace(
+        generated,
+        playlist_id="00000000-0000-4000-8000-000000000002",
+        creator="synthetic-token-owner",
+        source_patch=None,
+        tracks=(
+            ListenBrainzTrack(
+                recording_mbid="00000000-0000-4000-8000-000000000003",
+                title="Synthetic private recording",
+                creator=None,
+                album=None,
+                duration_ms=None,
+                artists=(),
+            ),
+        ),
+    )
+    mass.cache.get.return_value = ListenBrainzPlaylistCollection(
+        sources=(generated, owned)
+    ).to_dict()
+    client = MagicMock()
+    client.validate_token = AsyncMock(return_value=owned.creator)
+    client.get_createdfor_playlists = AsyncMock(return_value=[replace(generated, tracks=None)])
+    client.get_user_playlists = AsyncMock(return_value=[replace(owned, tracks=None)])
+    client.get_playlist = AsyncMock(return_value=owned)
+
+    with patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client):
+        await provider.handle_async_init()
+
+    assert [item.item_id for item in await provider.browse("synthetic-instance://")] == [
+        generated.playlist_id
+    ]
+    with pytest.raises(MediaNotFoundError):
+        await provider.get_playlist(owned.playlist_id)
+    with pytest.raises(MediaNotFoundError):
+        await provider.get_playlist_tracks(owned.playlist_id)
+
+    await provider.playlists.refresh()
+
+    client.get_createdfor_playlists.assert_awaited_once_with("synthetic-token-owner")
+    client.get_user_playlists.assert_not_awaited()
+    client.get_playlist.assert_not_awaited()

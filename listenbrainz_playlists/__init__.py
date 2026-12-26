@@ -1,4 +1,4 @@
-"""Browse ListenBrainz generated and user-owned public playlists in Music Assistant."""
+"""Browse ListenBrainz generated and user-owned playlists in Music Assistant."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from music_assistant_models.config_entries import ConfigEntry
 from music_assistant_models.enums import ConfigEntryType
 from music_assistant_models.errors import SetupFailedError
 
-from music_assistant.constants import CONF_USERNAME
+from music_assistant.constants import CONF_PROVIDERS, CONF_USERNAME
 from music_assistant.models.plugin import PluginProvider
 
 from .api_client import ListenBrainzPlaylistsClient
@@ -18,13 +18,14 @@ from .const import (
     CONF_ADD_LIBRARY_PLAYLISTS,
     CONF_JAMS_AND_EXPLORATIONS,
     CONF_KEEP_OLD_PLAYLISTS,
-    CONF_PUBLIC_PLAYLISTS,
+    CONF_USER_TOKEN,
     CONF_YEARLY_PLAYLISTS,
+    CONF_YOUR_PLAYLISTS,
     DEFAULT_ADD_LIBRARY_PLAYLISTS,
     DEFAULT_JAMS_AND_EXPLORATIONS,
     DEFAULT_KEEP_OLD_PLAYLISTS,
-    DEFAULT_PUBLIC_PLAYLISTS,
     DEFAULT_YEARLY_PLAYLISTS,
+    DEFAULT_YOUR_PLAYLISTS,
     SUPPORTED_FEATURES,
 )
 from .playlist import PlaylistManager
@@ -64,6 +65,12 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         """Return playlist category, retention and library options."""
         return (
             ConfigEntry(
+                key=CONF_YOUR_PLAYLISTS,
+                type=ConfigEntryType.BOOLEAN,
+                default_value=DEFAULT_YOUR_PLAYLISTS,
+                category="playlist_selection",
+            ),
+            ConfigEntry(
                 key=CONF_JAMS_AND_EXPLORATIONS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_JAMS_AND_EXPLORATIONS,
@@ -73,12 +80,6 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
                 key=CONF_YEARLY_PLAYLISTS,
                 type=ConfigEntryType.BOOLEAN,
                 default_value=DEFAULT_YEARLY_PLAYLISTS,
-                category="playlist_selection",
-            ),
-            ConfigEntry(
-                key=CONF_PUBLIC_PLAYLISTS,
-                type=ConfigEntryType.BOOLEAN,
-                default_value=DEFAULT_PUBLIC_PLAYLISTS,
                 category="playlist_selection",
             ),
             ConfigEntry(
@@ -97,26 +98,19 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         )
 
     async def handle_async_init(self) -> None:
-        """Restore cached metadata, fetching only for a cold start."""
+        """Initialize the account and restore cached playlists or discover them on a cold start."""
         self.logger.debug("Initializing ListenBrainz playlists")
-
-        username = self.get_setup_value(CONF_USERNAME)
-        if not isinstance(username, str) or not username.strip():
-            raise SetupFailedError("A ListenBrainz username is required")
-        self.username = username
-
-        self.api = ListenBrainzPlaylistsClient(self.mass)
-        self.api.logger = self.logger
+        remove_legacy_username = await self._initialize_account()
 
         self.playlist_options = PlaylistOptions(
+            your_playlists=self.get_config_value(
+                CONF_YOUR_PLAYLISTS, default=DEFAULT_YOUR_PLAYLISTS
+            ),
             jams_and_explorations=self.get_config_value(
                 CONF_JAMS_AND_EXPLORATIONS, default=DEFAULT_JAMS_AND_EXPLORATIONS
             ),
             yearly_playlists=self.get_config_value(
                 CONF_YEARLY_PLAYLISTS, default=DEFAULT_YEARLY_PLAYLISTS
-            ),
-            public_playlists=self.get_config_value(
-                CONF_PUBLIC_PLAYLISTS, default=DEFAULT_PUBLIC_PLAYLISTS
             ),
             keep_old_playlists=self.get_config_value(
                 CONF_KEEP_OLD_PLAYLISTS, default=DEFAULT_KEEP_OLD_PLAYLISTS
@@ -127,6 +121,45 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         )
         self.playlists = PlaylistManager(self, self.playlist_options)
         await self.playlists.initialize()
+
+        if remove_legacy_username:
+            self.mass.config.remove(
+                f"{CONF_PROVIDERS}/{self.instance_id}/setup_data/{CONF_USERNAME}"
+            )
+
+    async def _initialize_account(self) -> bool:
+        """Validate credentials and report whether the legacy username can be removed."""
+        username = self.get_setup_value(CONF_USERNAME)
+        token = self.get_setup_value(CONF_USER_TOKEN)
+        if username is not None and not isinstance(username, str):
+            raise SetupFailedError("A ListenBrainz username must be text")
+        if token is not None and not isinstance(token, str):
+            raise SetupFailedError("A ListenBrainz token must be text")
+        username = username if username and username.strip() else None
+        token = token if token and token.strip() else None
+        if not username and not token:
+            raise SetupFailedError(
+                "A ListenBrainz user token is required",
+                translation_key="token_required",
+                translation_owner="provider.listenbrainz_playlists",
+            )
+
+        self.api = ListenBrainzPlaylistsClient(self.mass, token=token)
+        self.api.logger = self.logger
+        token_username = await self.api.validate_token() if token else None
+        if username and token_username and username.lower() != token_username.lower():
+            raise SetupFailedError(
+                "ListenBrainz token belongs to a different user",
+                translation_key="username_mismatch",
+                translation_owner="provider.listenbrainz_playlists",
+            )
+        self.username = token_username or username or ""
+        if not token:
+            self.logger.warning(
+                "Username-only configuration is deprecated and only provides public playlists. "
+                "Reconfigure this plugin with your ListenBrainz user token to access private playlists."
+            )
+        return bool(username and token_username)
 
     async def loaded_in_mass(self) -> None:
         """Register managed refreshes and add library playlist references if enabled."""
