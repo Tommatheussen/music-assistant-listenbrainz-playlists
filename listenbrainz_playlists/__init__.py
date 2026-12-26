@@ -9,7 +9,7 @@ from music_assistant_models.config_entries import ConfigEntry
 from music_assistant_models.enums import ConfigEntryType
 from music_assistant_models.errors import SetupFailedError
 
-from music_assistant.constants import CONF_USERNAME
+from music_assistant.constants import CONF_PROVIDERS, CONF_USERNAME
 from music_assistant.models.plugin import PluginProvider
 
 from .api_client import ListenBrainzPlaylistsClient
@@ -151,6 +151,10 @@ class ListenBrainzPlaylistsProvider(PluginProvider):
         )
         self.playlists = PlaylistManager(self, self.playlist_options)
         await self.playlists.initialize()
+        if username and token_username:
+            self.mass.config.remove(
+                f"{CONF_PROVIDERS}/{self.instance_id}/setup_data/{CONF_USERNAME}"
+            )
 
     async def loaded_in_mass(self) -> None:
         """Register managed refreshes and add library playlist references if enabled."""

@@ -728,6 +728,33 @@ async def test_username_or_token_setup(
         client.validate_token.assert_awaited_once_with()
     else:
         client.validate_token.assert_not_awaited()
+    if username and token:
+        mass.config.remove.assert_called_once_with(
+            "providers/synthetic-instance/setup_data/username"
+        )
+    else:
+        mass.config.remove.assert_not_called()
+
+
+async def test_legacy_username_is_kept_when_initialization_fails() -> None:
+    """Do not clear the matching legacy identity until playlist initialization succeeds."""
+    provider, mass = await create_provider()
+    mass.config.get.return_value = {
+        CONF_USERNAME: "synthetic-token-owner",
+        "user_token": "synthetic-token",
+    }
+    client = MagicMock()
+    client.validate_token = AsyncMock(return_value="synthetic-token-owner")
+    with (
+        patch("listenbrainz_playlists.ListenBrainzPlaylistsClient", return_value=client),
+        patch(
+            "listenbrainz_playlists.PlaylistManager.initialize",
+            AsyncMock(side_effect=RuntimeError("Synthetic initialization failure")),
+        ),
+        pytest.raises(RuntimeError, match="Synthetic initialization failure"),
+    ):
+        await provider.handle_async_init()
+    mass.config.remove.assert_not_called()
 
 
 async def test_legacy_username_must_match_token() -> None:
@@ -748,6 +775,7 @@ async def test_legacy_username_must_match_token() -> None:
     assert error.value.translation_key == "username_mismatch"
     assert error.value.translation_owner == "provider.listenbrainz_playlists"
     mass.cache.get.assert_not_awaited()
+    mass.config.remove.assert_not_called()
 
 
 @pytest.mark.parametrize("invalid_token", [False, True])
@@ -767,6 +795,7 @@ async def test_invalid_credentials_do_not_restore_cache(*, invalid_token: bool) 
     ):
         await provider.handle_async_init()
     mass.cache.get.assert_not_awaited()
+    mass.config.remove.assert_not_called()
 
 
 async def test_private_playlist_pipeline() -> None:
