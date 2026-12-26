@@ -87,6 +87,9 @@ class ManagedPlaylist:
             expiration = datetime.fromisoformat(self.source.expires_at)
         except ValueError:
             return True
+        # Troi generates Daily Jams expiry in UTC without an offset.
+        if expiration.tzinfo is None and self.source.source_patch == "daily-jams":
+            expiration = expiration.replace(tzinfo=UTC)
         return expiration.tzinfo is None or expiration.timestamp() <= time()
 
 

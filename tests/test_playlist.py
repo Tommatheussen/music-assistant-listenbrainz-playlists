@@ -416,28 +416,34 @@ async def test_cold_start(manager: tuple[PlaylistManager, MagicMock]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("expires_at", "expected_stale"),
+    ("source_patch", "expires_at", "expected_stale"),
     [
-        (datetime.fromtimestamp(10100, UTC).isoformat(), False),
-        (datetime.fromtimestamp(10000, UTC).isoformat(), True),
-        (datetime.fromtimestamp(9900, UTC).isoformat(), True),
-        (None, True),
-        ("invalid-timestamp", True),
-        ("2026-01-01T00:00:00", True),
+        ("weekly-jams", datetime.fromtimestamp(10100, UTC).isoformat(), False),
+        ("weekly-jams", datetime.fromtimestamp(10000, UTC).isoformat(), True),
+        ("weekly-jams", datetime.fromtimestamp(9900, UTC).isoformat(), True),
+        ("weekly-jams", None, True),
+        ("weekly-jams", "invalid-timestamp", True),
+        ("weekly-jams", "2026-01-01T00:00:00", True),
+        pytest.param("daily-jams", "1970-01-01T02:48:20", False, id="daily-jams-naive-future"),
+        pytest.param("daily-jams", "1970-01-01T02:45:00", True, id="daily-jams-naive-expired"),
     ],
 )
 async def test_cached_startup(
     manager: tuple[PlaylistManager, MagicMock],
+    source_patch: str,
     expires_at: str | None,
     *,
     expected_stale: bool,
 ) -> None:
     """Restore immediately and use only source expiration to decide freshness."""
     playlists, provider = manager
-    source = replace(source_playlist(), expires_at=expires_at, tracks=())
+    source = replace(source_playlist(), source_patch=source_patch, expires_at=expires_at, tracks=())
     source_playlists = ListenBrainzPlaylistCollection(sources=(source,))
     provider.mass.cache.get.return_value = source_playlists.to_dict()
-    provider.api.get_playlist.return_value = replace(source_playlist(), tracks=())
+    provider.api.get_createdfor_playlists.return_value = [replace(source, tracks=None)]
+    provider.api.get_playlist.return_value = replace(
+        source, expires_at=source_playlist().expires_at
+    )
     with patch("listenbrainz_playlists.playlist.time", return_value=10000):
         await playlists.initialize()
         assert len(await playlists.browse("synthetic-instance://")) == 1
