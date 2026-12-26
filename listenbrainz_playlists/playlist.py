@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from time import time
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from aiohttp import ClientError
 from mashumaro import DataClassDictMixin
@@ -28,8 +28,6 @@ if TYPE_CHECKING:
     from logging import Logger
 
     from music_assistant_models.media_items import Track
-
-    from music_assistant.providers.musicbrainz import MusicbrainzProvider
 
     from . import ListenBrainzPlaylistsProvider
     from .config import PlaylistOptions
@@ -167,7 +165,6 @@ class PlaylistManager:
         self.logger.debug("Starting playlist refresh (%s known)", len(self._playlists))
         listed_playlists = await self._discover_playlists()
         refreshed = 0
-        recording_ids: list[str] = []
         for playlist_id, listed_source in listed_playlists.items():
             playlist = self._playlists[playlist_id]
             if not playlist.needs_refresh(listed_source.last_modified_at):
@@ -185,45 +182,12 @@ class PlaylistManager:
                 if not await self._refresh_playlist(playlist):
                     continue
                 refreshed += 1
-                if playlist.source.source_patch in JAMS_AND_EXPLORATIONS_PATCHES:
-                    recording_ids.extend(
-                        track.mbid for track in self._playlists[playlist_id].tracks if track.mbid
-                    )
 
         self.logger.debug(
             "Playlist refresh complete: %s refreshed, %s available in Browse",
             refreshed,
             len(self._playlists),
         )
-        await self._warm_musicbrainz_cache(recording_ids)
-
-    async def _warm_musicbrainz_cache(self, recording_ids: list[str]) -> None:
-        """Prepare shared recording metadata without resolving any music providers."""
-        if not recording_ids:
-            return
-        musicbrainz = cast(
-            "MusicbrainzProvider | None", self.provider.mass.get_provider("musicbrainz")
-        )
-        if musicbrainz is None:
-            return
-        unique_ids = tuple(dict.fromkeys(recording_ids))
-        batch_lookup = getattr(
-            self.provider.mass.music.tracks, "get_library_items_by_external_id_batch", None
-        )
-        # A library hit only skips prefetching; matching remains on demand for each user.
-        library_matches = (
-            await batch_lookup(ExternalID.MB_RECORDING, unique_ids) if batch_lookup else {}
-        )
-        for recording_id in unique_ids:
-            if recording_id in library_matches:
-                continue
-            try:
-                await musicbrainz.get_recording_details(recording_id)
-            except InvalidDataError:
-                self.logger.debug("Skipping invalid MusicBrainz recording %s", recording_id)
-            except (MusicAssistantError, ClientError, TimeoutError) as err:
-                self.logger.debug("Stopping MusicBrainz cache warm-up: %s", type(err).__name__)
-                break
 
     async def _discover_playlists(self) -> dict[str, ListenBrainzPlaylist]:
         """Reconcile membership and return current listing metadata by ID."""
