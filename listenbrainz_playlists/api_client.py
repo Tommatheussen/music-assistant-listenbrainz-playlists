@@ -8,7 +8,7 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote
 
-from aiohttp import ClientResponseError, ClientTimeout
+from aiohttp import ClientResponseError, ClientTimeout, ContentTypeError
 from music_assistant_models.errors import (
     InvalidDataError,
     InvalidToken,
@@ -153,12 +153,12 @@ class ListenBrainzPlaylistsClient:
             ):
                 raise InvalidDataError("Expected a ListenBrainz playlist response object")
             return ListenBrainzPlaylist.from_jspf(playlist, include_tracks=include_tracks)
+        except (ContentTypeError, ValueError) as err:
+            raise InvalidDataError("Invalid ListenBrainz playlist details") from err
         except ClientResponseError as err:
             if err.status == HTTPStatus.NOT_FOUND:
                 raise MediaNotFoundError("ListenBrainz playlist not found") from err
             raise
-        except ValueError as err:
-            raise InvalidDataError("Invalid ListenBrainz playlist details") from err
 
     @throttle_with_retries
     async def _get_data(self, endpoint: str) -> Any:

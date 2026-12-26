@@ -8,7 +8,7 @@ from typing import cast
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
-from aiohttp import ClientResponseError
+from aiohttp import ClientResponseError, ContentTypeError
 from music_assistant_models.config_entries import CoreConfig, ProviderConfig
 from music_assistant_models.enums import ExternalID, ImageType, ProviderType
 from music_assistant_models.errors import (
@@ -790,7 +790,9 @@ async def test_refresh_failure_keeps_published_playlist(
     assert (await playlists.get_playlist(original.item_id)).name == updated.title
 
 
-@pytest.mark.parametrize("failure", ["not-found", "missing-tracks", "malformed-recording"])
+@pytest.mark.parametrize(
+    "failure", ["not-found", "missing-tracks", "malformed-recording", "non-json"]
+)
 async def test_bad_playlist_detail_does_not_block_other_playlists(
     manager: tuple[PlaylistManager, MagicMock], failure: str
 ) -> None:
@@ -822,6 +824,10 @@ async def test_bad_playlist_detail_does_not_block_other_playlists(
         response = first_response.__aenter__.return_value
         response.status = 404
         response.raise_for_status.side_effect = ClientResponseError(MagicMock(), (), status=404)
+    elif failure == "non-json":
+        first_response.__aenter__.return_value.json.side_effect = ContentTypeError(
+            MagicMock(), (), status=200, message="Synthetic unexpected content type: text/html"
+        )
     recording_uri = f"https://musicbrainz.org/recording/{recording.recording_mbid}"
     second_response = response_context(
         {
